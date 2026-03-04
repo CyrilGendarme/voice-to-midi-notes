@@ -1,0 +1,340 @@
+import sys
+from pathlib import Path
+from PyQt6.QtWidgets import (
+    QApplication, QMainWindow, QWidget, QVBoxLayout,
+    QTabWidget, QStatusBar, QLabel
+)
+from PyQt6.QtCore import Qt, QThread, pyqtSignal, QObject
+from PyQt6.QtGui import QFont
+from loguru import logger
+
+from .components.input_panel import InputPanel
+from .components.output_panel import OutputPanel
+from .components.mode_panel import ModePanel
+from .components.vocoder_panel import VocoderPanel
+from .components.drum_calibration_panel import DrumCalibrationPanel
+from .components.drum_sequencer_panel import DrumSequencerPanel
+from .components.visualizer import PitchVisualizer
+from .styles.theme import DARK_THEME
+
+from src.audio.mic_input import MicInput
+from src.audio.file_input import FileInput
+from src.audio.software_input import SoftwareInput
+from src.processing.pitch_detector import PitchDetector
+from src.processing.onset_detector import OnsetDetector
+from src.processing.voice_calibrator import VoiceCalibrator
+from src.modes.keyboard_mode import KeyboardMode
+from src.modes.drum_mode import DrumMode
+from src.modes.drum_sequencer import DrumSequencer
+from src.vocoder.vocoder_engine import VocoderEngine
+from src.vocoder.effects_chain import EffectsChain
+from src.output.midi_output import MidiLiveOutput
+from src.output.midi_router import MidiRouter
+from src.output.file_output import MidiFileOutput
+from src.output.audio_output import AudioOutput
+from config.settings import AppSettings
+
+import numpy as np
+
+
+# ---------------------------------------------------------------------------
+# Background worker — keeps audio processing off the GUI thread
+# ---------------------------------------------------------------------------
+
+class AudioWorkerSignals(QObject):
+    pitch_detected = pyqtSignal(str, float, float)   # note_name, freq, confidence
+    waveform_ready = pyqtSignal(np.ndarray)
+    error = pyqtSignal(str)
+
+
+class AudioProcessor:
+    """
+    Thin wrapper wiring audio input → vocoder (optional) → mode → output.
+    Emits Qt signals so the GUI can update without thread-safety issues.
+    """
+
+    def __init__(
+        self,
+        audio_input,
+        mode,
+        vocoder: VocoderEngine,
+        vocoder_settings,
+        effects: EffectsChain,
+        pitch_detector: PitchDetector,
+        audio_output: AudioOutput,
+        signals: AudioWorkerSignals,
+        drum_cal_panel: DrumCalibrationPanel,
+    ):
+        self._input = audio_input
+        self._mode = mode
+        self._vocoder = vocoder
+        self._vocoder_settings = vocoder_settings
+        self._effects = effects
+        self._pitch_detector = pitch_detector
+        self._audio_output = audio_output
+        self._signals = signals
+        self._drum_cal_panel = drum_cal_panel
+
+    def _on_audio(self, chunk: np.ndarray) -> None:
+        try:
+            # Pitch detection (for visualizer + drum calibration)
+            freq, conf = self._pitch_detector.detect(chunk)
+            if freq is not None:
+                from src.processing.pitch_detector import PitchDetector as PD
+                note_name = PD.midi_to_note_name(PD.freq_to_midi(freq))
+                self._signals.pitch_detected.emit(note_name, freq, conf)
+                # Feed drum calibration panel if listening
+                self._drum_cal_panel.feed_audio(chunk, freq)
+
+            # Vocoder passthrough
+            if self._vocoder_settings.enabled:
+                carrier_freq = freq if freq else None
+                processed = self._vocoder.process(chunk, carrier_freq)
+                processed = self._effects.process(processed)
+                self._audio_output.write(processed)
+                chunk = processed
+
+            # MIDI mode processing
+            self._mode.process(chunk)
+
+            # Waveform update
+            self._signals.waveform_ready.emit(chunk.copy())
+
+        except Exception as exc:
+            logger.exception(f"Audio processing error: {exc}")
+            self._signals.error.emit(str(exc))
+
+    def start(self) -> None:
+        self._input.set_callback(self._on_audio)
+        if self._vocoder_settings.enabled:
+            self._audio_output.start()
+        self._input.start()
+
+    def stop(self) -> None:
+        self._input.stop()
+        self._audio_output.close()   # idempotent; safe even if never started
+
+
+# ---------------------------------------------------------------------------
+# Main Window
+# ---------------------------------------------------------------------------
+
+class MainWindow(QMainWindow):
+    def __init__(self):
+        super().__init__()
+        self.settings = AppSettings()
+        self.setWindowTitle("Voice to MIDI Notes")
+        self.setMinimumSize(960, 680)
+
+        self._processor: AudioProcessor = None
+        self._midi_output = None
+        self._sequencer: DrumSequencer | None = None
+
+        self._init_engine()
+        self._build_ui()
+
+    # ------------------------------------------------------------------
+    # Engine init
+    # ------------------------------------------------------------------
+
+    def _init_engine(self) -> None:
+        self.pitch_detector = PitchDetector(
+            sample_rate=self.settings.audio.sample_rate
+        )
+        self.onset_detector = OnsetDetector(
+            sample_rate=self.settings.audio.sample_rate
+        )
+        self.vocoder = VocoderEngine(
+            sample_rate=self.settings.audio.sample_rate,
+            num_bands=self.settings.vocoder.num_bands,
+            envelope_smooth_hz=self.settings.vocoder.envelope_smooth_hz,
+        )
+        self.effects = EffectsChain(sample_rate=self.settings.audio.sample_rate)
+        self.voice_calibrator = VoiceCalibrator(self.settings.profiles_dir)
+
+    # ------------------------------------------------------------------
+    # UI
+    # ------------------------------------------------------------------
+
+    def _build_ui(self) -> None:
+        central = QWidget()
+        self.setCentralWidget(central)
+        root = QVBoxLayout(central)
+        root.setContentsMargins(10, 8, 10, 4)
+        root.setSpacing(6)
+
+        # Header — use a platform-neutral point-size font (no family lock-in)
+        header = QLabel("🎤  Voice to MIDI Notes")
+        _hfont = QFont()
+        _hfont.setPointSize(17)
+        _hfont.setWeight(QFont.Weight.Bold)
+        header.setFont(_hfont)
+        header.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        header.setStyleSheet("color: #cba6f7; padding: 4px;")
+        root.addWidget(header)
+
+        # Real-time visualizer
+        self.visualizer = PitchVisualizer()
+        self.visualizer.setMinimumHeight(120)
+        root.addWidget(self.visualizer)
+
+        # Tabs
+        tabs = QTabWidget()
+
+        self.drum_cal_panel = DrumCalibrationPanel(self.voice_calibrator, self.pitch_detector)
+
+        self.mode_panel = ModePanel(
+            self.settings,
+            on_start=self.start_processing,
+            on_stop=self.stop_processing,
+        )
+        self.input_panel = InputPanel(self.settings)
+        self.output_panel = OutputPanel(self.settings)
+        self.vocoder_panel = VocoderPanel(self.vocoder, self.effects, self.settings)
+
+        self.drum_sequencer_panel = DrumSequencerPanel(self.settings.drum_sequencer)
+
+        tabs.addTab(self.mode_panel,            "🎹 Mode")
+        tabs.addTab(self.input_panel,            "🎙️ Input")
+        tabs.addTab(self.output_panel,           "🔊 Output")
+        tabs.addTab(self.vocoder_panel,          "🎛️ Vocoder")
+        tabs.addTab(self.drum_sequencer_panel,   "🥁 Drum Grid")
+        tabs.addTab(self.drum_cal_panel,         "🥁 Drum Calibration")
+        root.addWidget(tabs)
+
+        # Status bar
+        self._status = QStatusBar()
+        self.setStatusBar(self._status)
+        self._status.showMessage("Ready  —  configure input/output then press Start.")
+
+    # ------------------------------------------------------------------
+    # Processing life-cycle
+    # ------------------------------------------------------------------
+
+    def _build_input(self):
+        sr = self.settings.audio.sample_rate
+        bs = self.settings.audio.buffer_size
+        it = self.settings.input_type
+        if it == "mic":
+            return MicInput(
+                device_index=self.input_panel.selected_device,
+                sample_rate=sr, buffer_size=bs,
+            )
+        if it == "file":
+            return FileInput(
+                file_path=self.input_panel.selected_file,
+                sample_rate=sr, buffer_size=bs,
+            )
+        # software
+        return SoftwareInput(
+            device_index=self.input_panel.selected_device,
+            sample_rate=sr, buffer_size=bs,
+        )
+
+    def _build_output(self):
+        ot = self.settings.output_type
+        if ot == "midi_live":
+            return MidiLiveOutput(
+                port_name=self.output_panel.midi_port_name,
+                winmm_device_index=self.output_panel.winmm_device_index,
+                rtmidi_port_index=self.output_panel.rtmidi_port_index,
+            )
+        if ot == "midi_file":
+            return MidiFileOutput(file_path=self.output_panel.midi_file_path)
+        # audio — MIDI stubs
+        return AudioOutput(sample_rate=self.settings.audio.sample_rate)
+
+    def _build_mode(self, midi_out):
+        if self.settings.mode == "keyboard":
+            return KeyboardMode(
+                self.pitch_detector, midi_out,
+                midi_channel=self.settings.midi.channel,
+                velocity=self.settings.midi.velocity_default,
+                confidence_threshold=self.mode_panel.confidence_threshold,
+            )
+        profile_name = self.drum_cal_panel.selected_profile
+        profile = self.voice_calibrator.load_profile(profile_name)
+        return DrumMode(
+            self.pitch_detector, self.onset_detector, midi_out, profile,
+            midi_channel=10,
+            velocity=self.settings.midi.velocity_default,
+            confidence_threshold=self.mode_panel.confidence_threshold,
+            sequencer=self._sequencer,
+        )
+
+    def start_processing(self) -> None:
+        try:
+            audio_in = self._build_input()
+            self._midi_output = self._build_output()
+            audio_out = AudioOutput(sample_rate=self.settings.audio.sample_rate)
+
+            # ── Drum sequencer (only in drum mode) ─────────────────────
+            if self.settings.mode == "drum":
+                self._sequencer = DrumSequencer(
+                    self.settings.drum_sequencer,
+                    sample_rate=self.settings.audio.sample_rate,
+                )
+                # Always start audio out in drum mode so the metronome
+                # can be toggled on/off at runtime without a restart.
+                audio_out.start()
+                self._sequencer.start(self._midi_output, audio_out.write)
+                self.drum_sequencer_panel.attach_sequencer(self._sequencer)
+            else:
+                self._sequencer = None
+                self.drum_sequencer_panel.attach_sequencer(None)
+
+            mode = self._build_mode(self._midi_output)
+
+            signals = AudioWorkerSignals()
+            signals.pitch_detected.connect(
+                lambda note, freq, conf: self.visualizer.update_pitch(note, freq, conf)
+            )
+            signals.waveform_ready.connect(self.visualizer.update_waveform)
+            signals.error.connect(lambda msg: self._status.showMessage(f"Error: {msg}"))
+
+            self._processor = AudioProcessor(
+                audio_in, mode, self.vocoder, self.settings.vocoder,
+                self.effects, self.pitch_detector, audio_out,
+                signals, self.drum_cal_panel,
+            )
+            self._processor.start()
+
+            self._status.showMessage(
+                f"▶  Running  |  mode: {self.settings.mode.upper()}"
+                f"  |  input: {self.settings.input_type}"
+                f"  |  output: {self.settings.output_type}"
+            )
+            logger.info("Processing started.")
+        except Exception as exc:
+            logger.exception("Failed to start processing")
+            self._status.showMessage(f"Start failed: {exc}")
+            self.mode_panel._stop()  # reset button state
+
+    def stop_processing(self) -> None:
+        if self._sequencer:
+            self._sequencer.stop()
+            self._sequencer = None
+        self.drum_sequencer_panel.attach_sequencer(None)
+        if self._processor:
+            self._processor.stop()
+            self._processor = None
+        if self._midi_output:
+            self._midi_output.close()
+            self._midi_output = None
+        self._status.showMessage("⏹  Stopped.")
+        logger.info("Processing stopped.")
+
+    def closeEvent(self, event):
+        self.stop_processing()
+        event.accept()
+
+
+# ---------------------------------------------------------------------------
+
+def run() -> None:
+    app = QApplication(sys.argv)
+    app.setStyle("Fusion")
+    app.setStyleSheet(DARK_THEME)
+    window = MainWindow()
+    window.show()
+    sys.exit(app.exec())
