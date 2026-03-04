@@ -1,0 +1,14 @@
+<?xml version='1.0' encoding='utf-8'?>
+<vocoder_preset name="Default" version="1">
+  <!-- Engine -->
+  <carrier type="sawtooth" pitch_hz="130.0" />
+  <bands count="16" />
+  <formant shift="1.0" />
+  <pitch_shift semitones="0.0" />
+  <envelope smooth_hz="30.0" />
+  <!-- Effects chain -->
+  <reverb enabled="false" mix="0.3" decay="0.5" />
+  <chorus enabled="false" depth_ms="5.0" rate_hz="1.0" />
+  <distortion enabled="false" drive="0.5" />
+  <gain db="0.0" />
+</vocoder_preset>

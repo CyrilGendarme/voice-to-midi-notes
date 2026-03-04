@@ -1,0 +1,14 @@
+<?xml version='1.0' encoding='utf-8'?>
+<vocoder_preset name="Whisper Synth" version="1">
+  <!-- Engine: noise carrier creates a whispered, breathy texture -->
+  <carrier type="noise" pitch_hz="130.0" />
+  <bands count="20" />
+  <formant shift="0.9" />
+  <pitch_shift semitones="0.0" />
+  <envelope smooth_hz="15.0" />
+  <!-- Effects chain -->
+  <reverb enabled="true" mix="0.45" decay="1.2" />
+  <chorus enabled="true" depth_ms="8.0" rate_hz="0.6" />
+  <distortion enabled="false" drive="0.5" />
+  <gain db="-1.5" />
+</vocoder_preset>

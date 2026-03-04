@@ -1,0 +1,14 @@
+<?xml version='1.0' encoding='utf-8'?>
+<vocoder_preset name="Robot Voice" version="1">
+  <!-- Engine: square carrier, many bands, slight formant shift up -->
+  <carrier type="square" pitch_hz="110.0" />
+  <bands count="24" />
+  <formant shift="1.15" />
+  <pitch_shift semitones="0.0" />
+  <envelope smooth_hz="20.0" />
+  <!-- Effects chain -->
+  <reverb enabled="true" mix="0.25" decay="0.4" />
+  <chorus enabled="false" depth_ms="5.0" rate_hz="1.0" />
+  <distortion enabled="true" drive="0.3" />
+  <gain db="1.0" />
+</vocoder_preset>
