@@ -1,12 +1,157 @@
 # Voice to MIDI Notes
 
+Convert voice and audio input into MIDI events in real time — or record them to a `.mid` file.  
+Includes a **vocoder** for live voice effects and a **drum mode** with per-user voice calibration.
 
+---
 
-## Getting started
+## Features
 
-To make it easy for you to get started with GitLab, here's a list of recommended next steps.
+| Feature | Detail |
+|---|---|
+| **Multiple inputs** | Live mic / USB interface, audio file (.wav .mp3 .flac …), virtual audio cable (VB-Audio, BlackHole, JACK) |
+| **Multiple outputs** | Live MIDI virtual port (DAW sync), `.mid` file export, direct audio output (vocoder) |
+| **Keyboard mode** | Voice pitch → MIDI note on/off with hysteresis and silence hold |
+| **Drum mode** | Percussive voice sounds → Kick / Snare / Hi-Hat / Crash (MIDI ch. 10) |
+| **Voice calibration** | Built-in wizard learns *your* voice's frequency ranges for drum mode |
+| **Vocoder** | Channel vocoder with sawtooth / square / noise / sine carrier, adjustable bands & formant shift |
+| **Effects chain** | Post-vocoder reverb, chorus, distortion, output gain |
+| **Dark GUI** | PyQt6 desktop app with real-time waveform and pitch confidence visualizer |
 
-Already a pro? Just edit this README.md and make it your own. Want to make it easy? [Use the template at the bottom](#editing-this-readme)!
+---
+
+## Project Structure
+
+```
+voice-to-midi-notes/
+├── config/
+│   ├── settings.py                  # Pydantic settings model
+│   └── presets/
+│       ├── drum_profiles/           # Saved voice calibration profiles (.json)
+│       └── vocoder_presets/
+├── src/
+│   ├── main.py                      # Entry point
+│   ├── audio/
+│   │   ├── base_input.py            # Abstract audio input
+│   │   ├── mic_input.py             # USB / microphone
+│   │   ├── file_input.py            # Audio file streaming
+│   │   └── software_input.py        # Virtual audio cable
+│   ├── processing/
+│   │   ├── pitch_detector.py        # CREPE + autocorrelation fallback
+│   │   ├── onset_detector.py        # Librosa onset detection
+│   │   ├── frequency_analyzer.py    # FFT / spectral utilities
+│   │   └── voice_calibrator.py      # Drum voice profile builder
+│   ├── modes/
+│   │   ├── keyboard_mode.py         # Pitch → MIDI notes
+│   │   └── drum_mode.py             # Percussive sounds → drum hits
+│   ├── vocoder/
+│   │   ├── vocoder_engine.py        # Channel vocoder DSP
+│   │   └── effects_chain.py         # Reverb / chorus / distortion
+│   ├── output/
+│   │   ├── midi_output.py           # rtmidi virtual port
+│   │   ├── file_output.py           # mido .mid writer
+│   │   └── audio_output.py          # sounddevice playback
+│   └── gui/
+│       ├── app.py                   # MainWindow
+│       ├── components/
+│       │   ├── input_panel.py
+│       │   ├── output_panel.py
+│       │   ├── mode_panel.py
+│       │   ├── drum_calibration_panel.py
+│       │   ├── vocoder_panel.py
+│       │   └── visualizer.py        # Waveform + pitch meter
+│       └── styles/theme.py          # Catppuccin-inspired dark theme
+└── tests/
+    ├── test_pitch_detector.py
+    ├── test_drum_mode.py
+    ├── test_keyboard_mode.py
+    └── test_audio_inputs.py
+```
+
+---
+
+## Installation
+
+```bash
+cd voice-to-midi-notes
+
+# Create a virtual environment (recommended)
+python -m venv .venv
+.venv\Scripts\activate       # Windows
+# source .venv/bin/activate  # macOS / Linux
+
+pip install -r requirements.txt
+```
+
+> **Windows — no driver required:**  
+> The app uses `winmm.dll` directly to output MIDI to any installed device
+> (USB MIDI interface, hardware synth, DAW built-in port).  
+> If no hardware is connected, run the bundled UDP bridge **once** in a
+> separate terminal — it creates a virtual port that any DAW can subscribe to:
+>
+> ```bash
+> python tools/midi_bridge.py
+> ```
+>
+> The app detects the bridge automatically.  Select the output device in the
+> **Output → Windows MIDI Device** dropdown, then open your DAW and choose
+> `VoiceToMIDI` as a MIDI input.
+
+---
+
+## Quick Start
+
+```bash
+python src/main.py
+```
+
+1. **Input tab** — select your microphone or audio source.
+2. **Output tab** — choose *Live MIDI*, *MIDI File*, or *Audio*.
+3. **Mode tab** — pick *Keyboard Notes* or *Drum Mode*, set sensitivity.
+4. *(Drum mode only)* **Drum Calibration tab** → run the voice-test wizard and save a profile.
+5. *(Optional)* **Vocoder tab** — enable and configure the carrier.
+6. Press **▶ Start**.
+
+Your DAW should detect the `VoiceToMIDI` MIDI input automatically.
+
+---
+
+## Drum Mode — Voice Test
+
+| Step | Pronounce | Maps to |
+|---|---|---|
+| 1 | Deep "boom" or "bd" | Kick (MIDI 36) |
+| 2 | Sharp "ka" or "ts" | Snare (MIDI 38) |
+| 3 | Short "tss" or "ch" | Hi-Hat (MIDI 42) |
+| 4 | Long "tshhh" or "psh" | Crash (MIDI 49) |
+
+The system measures the average frequency of each sample and builds frequency bands tailored to your voice.
+
+---
+
+## Running Tests
+
+```bash
+pip install pytest
+pytest tests/ -v
+```
+
+---
+
+## Dependencies
+
+| Package | Purpose |
+|---|---|
+| `sounddevice` | Audio I/O |
+| `soundfile` | Audio file reading |
+| `librosa` | Onset detection, spectral analysis |
+| `crepe` | Deep-learning pitch detection |
+| `scipy` / `numpy` | DSP (filters, FFT) |
+| `python-rtmidi` | Live MIDI output |
+| `mido` | MIDI file writing |
+| `PyQt6` | Desktop GUI |
+| `pydantic` | Settings validation |
+| `loguru` | Structured logging |
 
 ## Add your files
 
