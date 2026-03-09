@@ -190,7 +190,7 @@ class MainWindow(QMainWindow):
         )
         self.vocoder_panel = VocoderPanel(self.vocoder, self.effects, self.settings)
 
-        tabs.addTab(self.mode_panel,            "🎹 Mode")
+        tabs.addTab(self.mode_panel, "Capture")
         tabs.addTab(self.configuration_panel, "⚙️ Configuration")
         tabs.addTab(self.vocoder_panel, "🎛️ Vocoder")
         root.addWidget(tabs)
@@ -277,6 +277,7 @@ class MainWindow(QMainWindow):
             # Start audio out so metronome can be toggled without restart.
             audio_out.start()
             self._sequencer.start(self._midi_output, audio_out.write)
+            self.mode_panel.attach_sequencer(self._sequencer)
             self.configuration_panel.grid_panel_ref.attach_sequencer(self._sequencer)
 
             mode = self._build_mode(self._midi_output)
@@ -316,6 +317,7 @@ class MainWindow(QMainWindow):
         if self._sequencer:
             self._sequencer.stop()
             self._sequencer = None
+        self.mode_panel.attach_sequencer(None)
         self.configuration_panel.grid_panel_ref.attach_sequencer(None)
         if self._processor:
             self._processor.stop()

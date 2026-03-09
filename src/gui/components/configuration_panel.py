@@ -44,7 +44,7 @@ class ConfigurationPanel(QWidget):
 
         # Grid subtab
         self.grid_panel = DrumSequencerPanel(self.settings.drum_sequencer)
-        tabs.addTab(self.grid_panel, "🧭 Grid")
+        tabs.addTab(self.grid_panel, "Grid")
 
         # Drum Calibration subtab
         self.drum_cal_panel = DrumCalibrationPanel(self.voice_calibrator, self.pitch_detector)

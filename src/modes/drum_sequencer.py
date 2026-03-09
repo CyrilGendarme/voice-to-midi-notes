@@ -89,6 +89,8 @@ class DrumSequencer:
 
         # Pending hits: abs_step_index → [(note, velocity, channel), ...]
         self._pending: dict[int, list[tuple[int, int, int]]] = {}
+        # Captured loop events: step_in_loop → [midi_note, ...]
+        self._captured_loop: dict[int, list[int]] = {}
 
         self._midi_output: "BaseOutput | None" = None
         self._audio_write: Callable[[np.ndarray], None] | None = None
@@ -146,6 +148,7 @@ class DrumSequencer:
             self._thread = None
         with self._lock:
             self._pending.clear()
+            self._captured_loop.clear()
         self.current_abs_step = 0
         self.current_step_in_loop = 0
         self.current_beat_in_measure = 0
@@ -168,15 +171,43 @@ class DrumSequencer:
         if nearest <= self.current_abs_step:
             nearest = self.current_abs_step + 1
 
+        total_steps = s.steps_per_beat * s.beats_per_measure * s.measures_per_loop
+        step_in_loop = nearest % max(1, total_steps)
+
         with self._lock:
             self._pending.setdefault(nearest, []).append(
                 (midi_note, velocity, channel)
             )
+            notes = self._captured_loop.setdefault(step_in_loop, [])
+            if midi_note not in notes:
+                notes.append(midi_note)
         logger.debug(
             f"[DrumSeq] hit MIDI {midi_note} queued at abs_step={nearest} "
             f"(current={self.current_abs_step}, "
             f"raw_pos={elapsed/step_dur:.3f})"
         )
+
+    def get_loop_snapshot(self) -> dict:
+        """Return a thread-safe snapshot of captured events over one loop."""
+        s = self._settings
+        total_steps = max(
+            1, s.steps_per_beat * s.beats_per_measure * s.measures_per_loop
+        )
+        with self._lock:
+            events = {
+                int(step): tuple(notes)
+                for step, notes in self._captured_loop.items()
+                if 0 <= step < total_steps
+            }
+
+        return {
+            "total_steps": total_steps,
+            "steps_per_beat": s.steps_per_beat,
+            "beats_per_measure": s.beats_per_measure,
+            "measures_per_loop": s.measures_per_loop,
+            "current_step": self.current_step_in_loop,
+            "events": events,
+        }
 
     def request_reset(self) -> None:
         """Re-start the loop from beat 1 (safe to call from any thread)."""
@@ -225,6 +256,7 @@ class DrumSequencer:
                 self._reset_requested = False
                 with self._lock:
                     self._pending.clear()
+                    self._captured_loop.clear()
                 step_index = 0
                 self._loop_start = time.perf_counter()
                 next_step_time = self._loop_start
