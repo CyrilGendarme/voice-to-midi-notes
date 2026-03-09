@@ -239,7 +239,9 @@ class MainWindow(QMainWindow):
             )
         if ot == "midi_file":
             return MidiFileOutput(file_path=output_panel.midi_file_path)
-        # audio — MIDI stubs
+        if ot in {"audio", "speakers_only"}:
+            return AudioOutput(sample_rate=self.settings.audio.sample_rate)
+        # Fallback to audio output for unknown types.
         return AudioOutput(sample_rate=self.settings.audio.sample_rate)
 
     def _build_mode(self, midi_out):

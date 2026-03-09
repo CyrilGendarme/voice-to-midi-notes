@@ -48,7 +48,14 @@ class OutputPanel(QWidget):
         type_layout = QHBoxLayout(type_group)
         type_layout.addWidget(QLabel("Type:"))
         self.type_combo = QComboBox()
-        self.type_combo.addItems(["Live MIDI (auto-route)", "MIDI File (.mid)", "Audio (vocoder)"])
+        self.type_combo.addItems(
+            [
+                "Live MIDI (auto-route)",
+                "MIDI File (.mid)",
+                "Audio (vocoder)",
+                "Speakers only",
+            ]
+        )
         self.type_combo.currentIndexChanged.connect(self._on_type_changed)
         type_layout.addWidget(self.type_combo)
         layout.addWidget(type_group)
@@ -151,8 +158,8 @@ class OutputPanel(QWidget):
             self.rtmidi_combo.addItem(name, userData=idx)
 
     def _on_type_changed(self, index: int):
-        type_map = {0: "midi_live", 1: "midi_file", 2: "audio"}
-        self.settings.output_type = type_map[index]
+        type_map = {0: "midi_live", 1: "midi_file", 2: "audio", 3: "speakers_only"}
+        self.settings.output_type = type_map.get(index, "midi_live")
         self.file_group.setVisible(index == 1)
 
     def _refresh_winmm_devices(self) -> None:

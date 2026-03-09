@@ -75,5 +75,7 @@ class AppSettings(BaseModel):
     vocoder: VocoderSettings = VocoderSettings()
     mode: Literal["keyboard", "drum"] = "keyboard"
     input_type: Literal["mic", "file", "software"] = "mic"
-    output_type: Literal["midi_live", "midi_file", "audio"] = "midi_live"
+    output_type: Literal["midi_live", "midi_file", "audio", "speakers_only"] = (
+        "midi_live"
+    )
     profiles_dir: Path = Path("config/presets/drum_profiles")
