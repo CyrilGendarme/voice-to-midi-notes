@@ -80,3 +80,25 @@ class TestAllNotesOff:
         keyboard_mode.all_notes_off()
         assert keyboard_mode._last_note is None
         keyboard_mode.output.send_note_off.assert_called_once()
+
+
+class TestKeyboardModeWithSequencer:
+    def test_note_on_uses_grid_sequencer(self):
+        pitch_det = MagicMock(spec=PitchDetector)
+        pitch_det.detect.return_value = (440.0, 0.9)
+        output = MagicMock()
+        sequencer = MagicMock()
+
+        mode = KeyboardMode(
+            pitch_detector=pitch_det,
+            output=output,
+            midi_channel=1,
+            velocity=100,
+            confidence_threshold=0.4,
+            sequencer=sequencer,
+        )
+
+        mode.process(DUMMY_CHUNK)
+
+        sequencer.register_hit.assert_called_once_with(69, 100, 1)
+        output.send_note_on.assert_not_called()

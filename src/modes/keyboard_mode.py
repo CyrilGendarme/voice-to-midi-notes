@@ -3,6 +3,10 @@ from loguru import logger
 from .base_mode import BaseMode
 from ..processing.pitch_detector import PitchDetector
 from ..output.base_output import BaseOutput
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from .drum_sequencer import DrumSequencer
 
 
 class KeyboardMode(BaseMode):
@@ -25,6 +29,7 @@ class KeyboardMode(BaseMode):
         note_tolerance: int = 1,
         silence_threshold_frames: int = 6,
         confidence_threshold: float = 0.4,
+        sequencer: "DrumSequencer | None" = None,
     ):
         self.pitch_detector = pitch_detector
         self.output = output
@@ -33,6 +38,7 @@ class KeyboardMode(BaseMode):
         self.note_tolerance = note_tolerance
         self.silence_threshold_frames = silence_threshold_frames
         self.confidence_threshold = confidence_threshold
+        self.sequencer = sequencer
 
         self._last_note: int | None = None
         self._silence_frames: int = 0
@@ -61,13 +67,18 @@ class KeyboardMode(BaseMode):
 
     def _note_on(self, note: int) -> None:
         logger.debug(f"[KeyboardMode] Note ON  {PitchDetector.midi_to_note_name(note)} ({note})")
-        self.output.send_note_on(note, self.velocity, self.midi_channel)
+        if self.sequencer is not None:
+            # Quantized one-shot note dispatch handled by the shared grid sequencer.
+            self.sequencer.register_hit(note, self.velocity, self.midi_channel)
+        else:
+            self.output.send_note_on(note, self.velocity, self.midi_channel)
         self._last_note = note
 
     def _note_off(self) -> None:
         if self._last_note is not None:
             logger.debug(f"[KeyboardMode] Note OFF {PitchDetector.midi_to_note_name(self._last_note)} ({self._last_note})")
-            self.output.send_note_off(self._last_note, self.midi_channel)
+            if self.sequencer is None:
+                self.output.send_note_off(self._last_note, self.midi_channel)
             self._last_note = None
 
     def all_notes_off(self) -> None:

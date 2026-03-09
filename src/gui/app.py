@@ -11,7 +11,6 @@ from loguru import logger
 from .components.configuration_panel import ConfigurationPanel
 from .components.mode_panel import ModePanel
 from .components.vocoder_panel import VocoderPanel
-from .components.drum_sequencer_panel import DrumSequencerPanel
 from .components.visualizer import PitchVisualizer
 from .styles.theme import DARK_THEME
 
@@ -190,12 +189,10 @@ class MainWindow(QMainWindow):
             self.pitch_detector,
         )
         self.vocoder_panel = VocoderPanel(self.vocoder, self.effects, self.settings)
-        self.drum_sequencer_panel = DrumSequencerPanel(self.settings.drum_sequencer)
 
         tabs.addTab(self.mode_panel,            "🎹 Mode")
         tabs.addTab(self.configuration_panel, "⚙️ Configuration")
-        tabs.addTab(self.vocoder_panel,          "🎛️ Vocoder")
-        tabs.addTab(self.drum_sequencer_panel, "🥁 Drum Grid")
+        tabs.addTab(self.vocoder_panel, "🎛️ Vocoder")
         root.addWidget(tabs)
 
         # Status bar
@@ -248,10 +245,12 @@ class MainWindow(QMainWindow):
     def _build_mode(self, midi_out):
         if self.settings.mode == "keyboard":
             return KeyboardMode(
-                self.pitch_detector, midi_out,
+                self.pitch_detector,
+                midi_out,
                 midi_channel=self.settings.midi.channel,
                 velocity=self.settings.midi.velocity_default,
                 confidence_threshold=self.mode_panel.confidence_threshold,
+                sequencer=self._sequencer,
             )
         drum_cal_panel = self.configuration_panel.drum_cal_panel_ref
         profile_name = drum_cal_panel.selected_profile
@@ -270,20 +269,15 @@ class MainWindow(QMainWindow):
             self._midi_output = self._build_output()
             audio_out = AudioOutput(sample_rate=self.settings.audio.sample_rate)
 
-            # ── Drum sequencer (only in drum mode) ─────────────────────
-            if self.settings.mode == "drum":
-                self._sequencer = DrumSequencer(
-                    self.settings.drum_sequencer,
-                    sample_rate=self.settings.audio.sample_rate,
-                )
-                # Always start audio out in drum mode so the metronome
-                # can be toggled on/off at runtime without a restart.
-                audio_out.start()
-                self._sequencer.start(self._midi_output, audio_out.write)
-                self.drum_sequencer_panel.attach_sequencer(self._sequencer)
-            else:
-                self._sequencer = None
-                self.drum_sequencer_panel.attach_sequencer(None)
+            # Grid sequencer impacts both keyboard and drum modes.
+            self._sequencer = DrumSequencer(
+                self.settings.drum_sequencer,
+                sample_rate=self.settings.audio.sample_rate,
+            )
+            # Start audio out so metronome can be toggled without restart.
+            audio_out.start()
+            self._sequencer.start(self._midi_output, audio_out.write)
+            self.configuration_panel.grid_panel_ref.attach_sequencer(self._sequencer)
 
             mode = self._build_mode(self._midi_output)
 
@@ -322,7 +316,7 @@ class MainWindow(QMainWindow):
         if self._sequencer:
             self._sequencer.stop()
             self._sequencer = None
-        self.drum_sequencer_panel.attach_sequencer(None)
+        self.configuration_panel.grid_panel_ref.attach_sequencer(None)
         if self._processor:
             self._processor.stop()
             self._processor = None

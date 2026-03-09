@@ -5,13 +5,14 @@ from PyQt6.QtWidgets import (
 from .input_panel import InputPanel
 from .output_panel import OutputPanel
 from .drum_calibration_panel import DrumCalibrationPanel
+from .drum_sequencer_panel import DrumSequencerPanel
 from config.settings import AppSettings
 from src.processing.voice_calibrator import VoiceCalibrator
 from src.processing.pitch_detector import PitchDetector
 
 
 class ConfigurationPanel(QWidget):
-    """Container panel that holds Input, Output, and Drum Calibration as subtabs."""
+    """Container panel that holds all configuration subtabs."""
 
     def __init__(
         self,
@@ -41,6 +42,10 @@ class ConfigurationPanel(QWidget):
         self.output_panel = OutputPanel(self.settings)
         tabs.addTab(self.output_panel, "🔊 Output")
 
+        # Grid subtab
+        self.grid_panel = DrumSequencerPanel(self.settings.drum_sequencer)
+        tabs.addTab(self.grid_panel, "🧭 Grid")
+
         # Drum Calibration subtab
         self.drum_cal_panel = DrumCalibrationPanel(self.voice_calibrator, self.pitch_detector)
         tabs.addTab(self.drum_cal_panel, "🥁 Drum Calibration")
@@ -56,6 +61,11 @@ class ConfigurationPanel(QWidget):
     def output_panel_ref(self):
         """Expose output panel for external access."""
         return self.output_panel
+
+    @property
+    def grid_panel_ref(self):
+        """Expose grid panel for external access."""
+        return self.grid_panel
 
     @property
     def drum_cal_panel_ref(self):
