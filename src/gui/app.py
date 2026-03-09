@@ -11,6 +11,7 @@ from loguru import logger
 from .components.configuration_panel import ConfigurationPanel
 from .components.mode_panel import ModePanel
 from .components.vocoder_panel import VocoderPanel
+from .components.storage_panel import StoragePanel
 from .components.visualizer import PitchVisualizer
 from .styles.theme import DARK_THEME
 
@@ -195,10 +196,15 @@ class MainWindow(QMainWindow):
             self.loop_storage_manager,
         )
         self.vocoder_panel = VocoderPanel(self.vocoder, self.effects, self.settings)
+        self.storage_panel = StoragePanel(
+            self.loop_storage_manager,
+            self.loop_categories_manager,
+        )
 
         tabs.addTab(self.mode_panel, "Capture")
         tabs.addTab(self.configuration_panel, "⚙️ Configuration")
         tabs.addTab(self.vocoder_panel, "🎛️ Vocoder")
+        tabs.addTab(self.storage_panel, "💾 Storage")
         root.addWidget(tabs)
 
         # Status bar
@@ -211,6 +217,7 @@ class MainWindow(QMainWindow):
         self.configuration_panel.loops_mgmt_panel_ref.loop_loaded.connect(
             self._load_loop
         )
+        self.storage_panel.loops_tab.loop_loaded.connect(self._load_loop)
 
     # ------------------------------------------------------------------
     # Processing life-cycle
