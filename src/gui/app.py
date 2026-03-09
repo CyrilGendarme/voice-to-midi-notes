@@ -8,11 +8,9 @@ from PyQt6.QtCore import Qt, QThread, pyqtSignal, QObject
 from PyQt6.QtGui import QFont
 from loguru import logger
 
-from .components.input_panel import InputPanel
-from .components.output_panel import OutputPanel
+from .components.configuration_panel import ConfigurationPanel
 from .components.mode_panel import ModePanel
 from .components.vocoder_panel import VocoderPanel
-from .components.drum_calibration_panel import DrumCalibrationPanel
 from .components.drum_sequencer_panel import DrumSequencerPanel
 from .components.visualizer import PitchVisualizer
 from .styles.theme import DARK_THEME
@@ -63,7 +61,7 @@ class AudioProcessor:
         pitch_detector: PitchDetector,
         audio_output: AudioOutput,
         signals: AudioWorkerSignals,
-        drum_cal_panel: DrumCalibrationPanel,
+        drum_cal_panel,
     ):
         self._input = audio_input
         self._mode = mode
@@ -181,25 +179,23 @@ class MainWindow(QMainWindow):
         # Tabs
         tabs = QTabWidget()
 
-        self.drum_cal_panel = DrumCalibrationPanel(self.voice_calibrator, self.pitch_detector)
-
         self.mode_panel = ModePanel(
             self.settings,
             on_start=self.start_processing,
             on_stop=self.stop_processing,
         )
-        self.input_panel = InputPanel(self.settings)
-        self.output_panel = OutputPanel(self.settings)
+        self.configuration_panel = ConfigurationPanel(
+            self.settings,
+            self.voice_calibrator,
+            self.pitch_detector,
+        )
         self.vocoder_panel = VocoderPanel(self.vocoder, self.effects, self.settings)
-
         self.drum_sequencer_panel = DrumSequencerPanel(self.settings.drum_sequencer)
 
         tabs.addTab(self.mode_panel,            "🎹 Mode")
-        tabs.addTab(self.input_panel,            "🎙️ Input")
-        tabs.addTab(self.output_panel,           "🔊 Output")
+        tabs.addTab(self.configuration_panel, "⚙️ Configuration")
         tabs.addTab(self.vocoder_panel,          "🎛️ Vocoder")
-        tabs.addTab(self.drum_sequencer_panel,   "🥁 Drum Grid")
-        tabs.addTab(self.drum_cal_panel,         "🥁 Drum Calibration")
+        tabs.addTab(self.drum_sequencer_panel, "🥁 Drum Grid")
         root.addWidget(tabs)
 
         # Status bar
@@ -215,32 +211,37 @@ class MainWindow(QMainWindow):
         sr = self.settings.audio.sample_rate
         bs = self.settings.audio.buffer_size
         it = self.settings.input_type
+        input_panel = self.configuration_panel.input_panel_ref
         if it == "mic":
             return MicInput(
-                device_index=self.input_panel.selected_device,
-                sample_rate=sr, buffer_size=bs,
+                device_index=input_panel.selected_device,
+                sample_rate=sr,
+                buffer_size=bs,
             )
         if it == "file":
             return FileInput(
-                file_path=self.input_panel.selected_file,
-                sample_rate=sr, buffer_size=bs,
+                file_path=input_panel.selected_file,
+                sample_rate=sr,
+                buffer_size=bs,
             )
         # software
         return SoftwareInput(
-            device_index=self.input_panel.selected_device,
-            sample_rate=sr, buffer_size=bs,
+            device_index=input_panel.selected_device,
+            sample_rate=sr,
+            buffer_size=bs,
         )
 
     def _build_output(self):
         ot = self.settings.output_type
+        output_panel = self.configuration_panel.output_panel_ref
         if ot == "midi_live":
             return MidiLiveOutput(
-                port_name=self.output_panel.midi_port_name,
-                winmm_device_index=self.output_panel.winmm_device_index,
-                rtmidi_port_index=self.output_panel.rtmidi_port_index,
+                port_name=output_panel.midi_port_name,
+                winmm_device_index=output_panel.winmm_device_index,
+                rtmidi_port_index=output_panel.rtmidi_port_index,
             )
         if ot == "midi_file":
-            return MidiFileOutput(file_path=self.output_panel.midi_file_path)
+            return MidiFileOutput(file_path=output_panel.midi_file_path)
         # audio — MIDI stubs
         return AudioOutput(sample_rate=self.settings.audio.sample_rate)
 
@@ -252,7 +253,8 @@ class MainWindow(QMainWindow):
                 velocity=self.settings.midi.velocity_default,
                 confidence_threshold=self.mode_panel.confidence_threshold,
             )
-        profile_name = self.drum_cal_panel.selected_profile
+        drum_cal_panel = self.configuration_panel.drum_cal_panel_ref
+        profile_name = drum_cal_panel.selected_profile
         profile = self.voice_calibrator.load_profile(profile_name)
         return DrumMode(
             self.pitch_detector, self.onset_detector, midi_out, profile,
@@ -293,9 +295,15 @@ class MainWindow(QMainWindow):
             signals.error.connect(lambda msg: self._status.showMessage(f"Error: {msg}"))
 
             self._processor = AudioProcessor(
-                audio_in, mode, self.vocoder, self.settings.vocoder,
-                self.effects, self.pitch_detector, audio_out,
-                signals, self.drum_cal_panel,
+                audio_in,
+                mode,
+                self.vocoder,
+                self.settings.vocoder,
+                self.effects,
+                self.pitch_detector,
+                audio_out,
+                signals,
+                self.configuration_panel.drum_cal_panel_ref,
             )
             self._processor.start()
 
