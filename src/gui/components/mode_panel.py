@@ -16,6 +16,7 @@ from PyQt6.QtWidgets import (
 )
 
 from config.settings import AppSettings
+from src.processing.tonality_analyzer import analyze_tonality
 
 if TYPE_CHECKING:
     from src.modes.drum_sequencer import DrumSequencer
@@ -149,14 +150,22 @@ class PianoLoopView(QWidget):
         self.low_note = _PIANO_LOW_NOTE
         self.high_note = _PIANO_HIGH_NOTE
         self._snapshot = _empty_snapshot()
+        self._tonality: str | None = None
         self.setMinimumHeight(260)
 
     def clear(self) -> None:
         self._snapshot = _empty_snapshot()
+        self._tonality = None
         self.update()
 
     def set_snapshot(self, snapshot: dict | None) -> None:
         self._snapshot = snapshot or _empty_snapshot()
+        # Calculate tonality from all notes in the captured loop
+        events = self._snapshot.get("events", {})
+        all_notes = []
+        for notes in events.values():
+            all_notes.extend(notes)
+        self._tonality = analyze_tonality(all_notes) if all_notes else None
         self.update()
 
     def paintEvent(self, _event) -> None:
@@ -168,8 +177,21 @@ class PianoLoopView(QWidget):
         keyboard_w = 56
         timeline_left = keyboard_left + keyboard_w + 4
         timeline_right_margin = 10
-        top = 8
+        top = 30  # Increased to make room for tonality label
         bottom = 10
+
+        # Draw tonality label at the top
+        if self._tonality:
+            painter.setPen(QColor("#89b4fa"))
+            painter.setFont(painter.font())
+            painter.drawText(
+                8,
+                5,
+                self.width() - 16,
+                20,
+                Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop,
+                f"Tonality: {self._tonality}",
+            )
 
         timeline_w = max(1, self.width() - timeline_left - timeline_right_margin)
         timeline_h = max(1, self.height() - top - bottom)
@@ -280,6 +302,14 @@ class ModePanel(QWidget):
         )
         key_desc.setWordWrap(True)
         keyboard_layout.addWidget(key_desc)
+
+        # Tonality display
+        self.tonality_label = QLabel("Tonality: —")
+        self.tonality_label.setStyleSheet(
+            "QLabel { color: #89b4fa; font-weight: bold; font-size: 12px; }"
+        )
+        keyboard_layout.addWidget(self.tonality_label)
+
         self.keyboard_roll = PianoLoopView()
         keyboard_layout.addWidget(self.keyboard_roll, stretch=1)
 
@@ -345,6 +375,11 @@ class ModePanel(QWidget):
         snapshot = self._sequencer.get_loop_snapshot()
         self.keyboard_roll.set_snapshot(snapshot)
         self.drum_grid.set_snapshot(snapshot)
+        # Update the tonality label
+        if self.keyboard_roll._tonality:
+            self.tonality_label.setText(f"Tonality: {self.keyboard_roll._tonality}")
+        else:
+            self.tonality_label.setText("Tonality: —")
 
     def _on_capture_tab_changed(self, index: int):
         self.settings.mode = "keyboard" if index == 0 else "drum"
