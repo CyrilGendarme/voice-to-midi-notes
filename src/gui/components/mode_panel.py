@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import Callable, TYPE_CHECKING
 
-from PyQt6.QtCore import Qt, QTimer
+from PyQt6.QtCore import Qt, QTimer, pyqtSignal
 from PyQt6.QtGui import QColor, QPainter, QPen
 from PyQt6.QtWidgets import (
     QWidget,
@@ -158,6 +158,12 @@ class PianoLoopView(QWidget):
         self._tonality: str | None = None
         self.setMinimumHeight(260)
 
+        # Erase mode
+        self.erase_mode = False
+        self.setMouseTracking(True)
+        self._last_erased_notes = set()  # Track notes already erased in this drag
+        self._mouse_down = False
+
     def clear(self) -> None:
         self._snapshot = _empty_snapshot()
         self._tonality = None
@@ -270,9 +276,83 @@ class PianoLoopView(QWidget):
         painter.setPen(QPen(QColor("#4b5563"), 1))
         painter.drawRect(timeline_left, top, timeline_w, timeline_h)
 
+    def mousePressEvent(self, event) -> None:
+        """Start erasing notes on left mouse click."""
+        if self.erase_mode and event.button() == 1:  # Left click
+            self._mouse_down = True
+            self._last_erased_notes = set()
+            self._erase_at_position(event.pos())
+
+    def mouseReleaseEvent(self, event) -> None:
+        """Stop erasing on mouse release."""
+        if self.erase_mode and event.button() == 1:
+            self._mouse_down = False
+            self._last_erased_notes = set()
+
+    def mouseMoveEvent(self, event) -> None:
+        """Erase notes while mouse is held down in erase mode."""
+        if self.erase_mode and self._mouse_down:
+            self._erase_at_position(event.pos())
+
+    def _erase_at_position(self, pos) -> None:
+        """Remove any note at the given pixel position."""
+        if not self._snapshot:
+            return
+
+        keyboard_left = 8
+        keyboard_w = 56
+        timeline_left = keyboard_left + keyboard_w + 4
+        timeline_right_margin = 10
+        top = 30
+        bottom = 10
+
+        timeline_w = max(1, self.width() - timeline_left - timeline_right_margin)
+        timeline_h = max(1, self.height() - top - bottom)
+
+        total_steps = max(1, int(self._snapshot.get("total_steps", 16)))
+        events = self._snapshot.get("events", {})
+        rows = self.high_note - self.low_note + 1
+        row_h = timeline_h / float(max(1, rows))
+        step_w = timeline_w / float(total_steps)
+
+        # Check if click is within the timeline area
+        if pos.x() < timeline_left or pos.x() > timeline_left + timeline_w:
+            return
+        if pos.y() < top or pos.y() > top + timeline_h:
+            return
+
+        # Calculate which step and note is under the cursor
+        step_offset = pos.x() - timeline_left
+        row_offset = pos.y() - top
+
+        step = int(step_offset / step_w) if step_w > 0 else 0
+        row = int(row_offset / row_h) if row_h > 0 else 0
+        note = self.high_note - row
+
+        # Clamp to valid range
+        if step < 0 or step >= total_steps:
+            return
+        if note < self.low_note or note > self.high_note:
+            return
+
+        # Track which notes we've erased to avoid duplicates in one drag
+        erase_key = (step, note)
+        if erase_key in self._last_erased_notes:
+            return
+
+        # Remove the note if it exists at this step
+        if str(step) in events and note in events[str(step)]:
+            events[str(step)].remove(note)
+            self._last_erased_notes.add(erase_key)
+            self.update()
+
 
 class ModePanel(QWidget):
     """Capture control panel: Keyboard/Drums tabs + live loop views + transport."""
+
+    mode_changed = pyqtSignal(
+        str
+    )  # Emitted when mode switches; arg is "keyboard" or "drum"
 
     def __init__(
         self,
@@ -355,6 +435,15 @@ class ModePanel(QWidget):
         self.tonality_up_btn.setMaximumWidth(40)
         self.tonality_up_btn.clicked.connect(self._transpose_tonality_up)
         transpose_row.addWidget(self.tonality_up_btn)
+
+        # Erase button
+        transpose_row.addSpacing(18)
+        self.erase_btn = QPushButton("🗑️ Erase")
+        self.erase_btn.setCheckable(True)
+        self.erase_btn.setMaximumWidth(100)
+        self.erase_btn.clicked.connect(self._toggle_erase_mode)
+        transpose_row.addWidget(self.erase_btn)
+
         transpose_row.addStretch()
 
         transpose_layout.addLayout(transpose_row)
@@ -423,8 +512,7 @@ class ModePanel(QWidget):
     def attach_sequencer(self, sequencer: "DrumSequencer | None") -> None:
         self._sequencer = sequencer
         if self._sequencer is None:
-            self.keyboard_roll.clear()
-            self.drum_grid.clear()
+            # Keep the notes on the grid when stopping (don't clear)
             return
         self._refresh_capture_views()
 
@@ -442,6 +530,7 @@ class ModePanel(QWidget):
 
     def _on_capture_tab_changed(self, index: int):
         self.settings.mode = "keyboard" if index == 0 else "drum"
+        self.mode_changed.emit(self.settings.mode)
 
     def _start(self):
         self._running = True
@@ -570,3 +659,10 @@ class ModePanel(QWidget):
         transposed = transpose_to_next_tonality(notes, direction=-1)
         self._sequencer.transpose_captured_loop(transposed)
         self._refresh_capture_views()
+
+    def _toggle_erase_mode(self) -> None:
+        """Toggle erase mode on/off."""
+        self.keyboard_roll.erase_mode = self.erase_btn.isChecked()
+        self.keyboard_roll._mouse_down = False
+        self.keyboard_roll._last_erased_notes = set()
+        self.keyboard_roll.update()

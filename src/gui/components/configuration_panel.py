@@ -33,6 +33,8 @@ class ConfigurationPanel(QWidget):
         self.pitch_detector = pitch_detector
         self.categories_manager = categories_manager
         self.storage_manager = storage_manager
+        self.tabs = None
+        self.keyboard_settings_tab_index = None
         self._build_ui()
 
     def _build_ui(self):
@@ -40,33 +42,48 @@ class ConfigurationPanel(QWidget):
         layout.setContentsMargins(0, 0, 0, 0)
 
         # Create subtabs
-        tabs = QTabWidget()
+        self.tabs = QTabWidget()
 
         # Input subtab
         self.input_panel = InputPanel(self.settings)
-        tabs.addTab(self.input_panel, "🎙️ Input")
+        self.tabs.addTab(self.input_panel, "🎙️ Input")
 
         # Output subtab
         self.output_panel = OutputPanel(self.settings)
-        tabs.addTab(self.output_panel, "🔊 Output")
+        self.tabs.addTab(self.output_panel, "🔊 Output")
 
         # Grid subtab
         self.grid_panel = DrumSequencerPanel(self.settings.drum_sequencer)
-        tabs.addTab(self.grid_panel, "Grid")
+        self.tabs.addTab(self.grid_panel, "Grid")
 
-        # Keyboard Settings subtab
+        # Keyboard Settings subtab (only shown in keyboard mode)
         self.keyboard_settings_panel = KeyboardSettingsPanel(self.settings.keyboard)
-        tabs.addTab(self.keyboard_settings_panel, "⌨️ Keyboard")
+        self.keyboard_settings_tab_index = self.tabs.addTab(
+            self.keyboard_settings_panel, "⌨️ Keyboard"
+        )
 
         # Drum Calibration subtab
         self.drum_cal_panel = DrumCalibrationPanel(self.voice_calibrator, self.pitch_detector)
-        tabs.addTab(self.drum_cal_panel, "🥁 Drum Calibration")
+        self.tabs.addTab(self.drum_cal_panel, "🥁 Drum Calibration")
 
         # Loop Categories subtab
         self.loop_categories_panel = LoopCategoriesPanel(self.categories_manager)
-        tabs.addTab(self.loop_categories_panel, "📁 Loop Categories")
+        self.tabs.addTab(self.loop_categories_panel, "📁 Loop Categories")
 
-        layout.addWidget(tabs)
+        layout.addWidget(self.tabs)
+
+        # Update keyboard tab visibility based on current mode
+        self.update_keyboard_tab_visibility()
+
+    def update_keyboard_tab_visibility(self):
+        """Show/hide keyboard settings tab based on app mode."""
+        is_keyboard_mode = self.settings.mode == "keyboard"
+        if self.keyboard_settings_tab_index is not None:
+            widget = self.tabs.widget(self.keyboard_settings_tab_index)
+            if widget is not None:
+                self.tabs.setTabVisible(
+                    self.keyboard_settings_tab_index, is_keyboard_mode
+                )
 
     @property
     def input_panel_ref(self):

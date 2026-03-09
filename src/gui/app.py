@@ -215,6 +215,9 @@ class MainWindow(QMainWindow):
         # -- Signal connections for loop management --
         self.mode_panel.save_loop_btn.clicked.connect(self._save_current_loop)
         self.storage_panel.loops_tab.loop_loaded.connect(self._load_loop)
+        self.mode_panel.mode_changed.connect(
+            self.configuration_panel.update_keyboard_tab_visibility
+        )
 
     # ------------------------------------------------------------------
     # Processing life-cycle
