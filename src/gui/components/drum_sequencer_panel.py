@@ -19,10 +19,20 @@ Layout
 from __future__ import annotations
 
 from PyQt6.QtWidgets import (
-    QWidget, QVBoxLayout, QHBoxLayout, QGridLayout,
-    QLabel, QCheckBox, QComboBox, QSlider, QGroupBox,
-    QSpinBox, QDoubleSpinBox, QPushButton, QRadioButton,
-    QButtonGroup, QFrame,
+    QWidget,
+    QVBoxLayout,
+    QHBoxLayout,
+    QGridLayout,
+    QLabel,
+    QCheckBox,
+    QSlider,
+    QGroupBox,
+    QSpinBox,
+    QDoubleSpinBox,
+    QPushButton,
+    QRadioButton,
+    QButtonGroup,
+    QFrame,
 )
 from PyQt6.QtCore import Qt, QTimer
 from PyQt6.QtGui import QFont
@@ -128,14 +138,14 @@ class DrumSequencerPanel(QWidget):
 
         # Steps per beat
         grid.addWidget(QLabel("Steps / beat:"), 0, 0)
-        self.steps_combo = QComboBox()
-        self.steps_combo.addItems(["1", "2", "4", "8", "16", "24", "32"])
-        self.steps_combo.setToolTip(
-            "Number of quantization steps within each beat.\n"
+        self.steps_spin = QSpinBox()
+        self.steps_spin.setRange(1, 64)
+        self.steps_spin.setToolTip(
+            "Number of quantization steps within each beat (1 to 64).\n"
             "  1 = quarter notes, 4 = 16th notes (at 4/4), 8 = 32nd notes …"
         )
-        self.steps_combo.currentTextChanged.connect(self._on_steps_changed)
-        grid.addWidget(self.steps_combo, 0, 1)
+        self.steps_spin.valueChanged.connect(self._on_steps_changed)
+        grid.addWidget(self.steps_spin, 0, 1)
 
         # Beats per measure
         grid.addWidget(QLabel("Beats / measure:"), 0, 2)
@@ -263,9 +273,9 @@ class DrumSequencerPanel(QWidget):
         self.bpm_spin.setValue(s.bpm)
         self.bpm_spin.blockSignals(False)
 
-        idx = self.steps_combo.findText(str(s.steps_per_beat))
-        if idx >= 0:
-            self.steps_combo.setCurrentIndex(idx)
+        self.steps_spin.blockSignals(True)
+        self.steps_spin.setValue(max(1, min(64, s.steps_per_beat)))
+        self.steps_spin.blockSignals(False)
 
         self.beats_spin.blockSignals(True)
         self.beats_spin.setValue(s.beats_per_measure)
@@ -345,11 +355,8 @@ class DrumSequencerPanel(QWidget):
     # Handlers — grid structure
     # ------------------------------------------------------------------
 
-    def _on_steps_changed(self, text: str) -> None:
-        try:
-            self._settings.steps_per_beat = int(text)
-        except ValueError:
-            return
+    def _on_steps_changed(self, value: int) -> None:
+        self._settings.steps_per_beat = value
         self._update_grid_info()
         if self._sequencer:
             self._sequencer.request_reset()

@@ -1,4 +1,4 @@
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from typing import Literal
 from pathlib import Path
 
@@ -34,7 +34,7 @@ class DrumMappingSettings(BaseModel):
 class DrumSequencerSettings(BaseModel):
     """Quantization grid, loop structure, and metronome settings for drum mode."""
     bpm: float = 120.0
-    steps_per_beat: int = 4            # subdivision per beat (1 / 2 / 4 / 8 / 16)
+    steps_per_beat: int = Field(default=4, ge=1, le=64)  # subdivision per beat
     beats_per_measure: int = 4         # e.g. 4 for 4/4 time
     measures_per_loop: int = 2
     metronome_enabled: bool = False
