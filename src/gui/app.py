@@ -20,6 +20,8 @@ from src.audio.software_input import SoftwareInput
 from src.processing.pitch_detector import PitchDetector
 from src.processing.onset_detector import OnsetDetector
 from src.processing.voice_calibrator import VoiceCalibrator
+from src.processing.loop_categories import LoopCategoriesManager
+from src.processing.loop_storage import LoopStorageManager
 from src.modes.keyboard_mode import KeyboardMode
 from src.modes.drum_mode import DrumMode
 from src.modes.drum_sequencer import DrumSequencer
@@ -148,6 +150,8 @@ class MainWindow(QMainWindow):
         )
         self.effects = EffectsChain(sample_rate=self.settings.audio.sample_rate)
         self.voice_calibrator = VoiceCalibrator(self.settings.profiles_dir)
+        self.loop_categories_manager = LoopCategoriesManager()
+        self.loop_storage_manager = LoopStorageManager()
 
     # ------------------------------------------------------------------
     # UI
@@ -187,6 +191,8 @@ class MainWindow(QMainWindow):
             self.settings,
             self.voice_calibrator,
             self.pitch_detector,
+            self.loop_categories_manager,
+            self.loop_storage_manager,
         )
         self.vocoder_panel = VocoderPanel(self.vocoder, self.effects, self.settings)
 
@@ -199,6 +205,12 @@ class MainWindow(QMainWindow):
         self._status = QStatusBar()
         self.setStatusBar(self._status)
         self._status.showMessage("Ready  —  configure input/output then press Start.")
+
+        # -- Signal connections for loop management --
+        self.mode_panel.save_loop_btn.clicked.connect(self._save_current_loop)
+        self.configuration_panel.loops_mgmt_panel_ref.loop_loaded.connect(
+            self._load_loop
+        )
 
     # ------------------------------------------------------------------
     # Processing life-cycle
@@ -329,6 +341,33 @@ class MainWindow(QMainWindow):
             self._midi_output = None
         self._status.showMessage("⏹  Stopped.")
         logger.info("Processing stopped.")
+
+    def _save_current_loop(self) -> None:
+        """Save the current captured loop."""
+        loop_data = self.mode_panel.get_current_loop_data()
+
+        if not loop_data:
+            from PyQt6.QtWidgets import QMessageBox
+
+            QMessageBox.warning(
+                self, "No Loop", "No notes captured yet. Start capturing first."
+            )
+            return
+
+        mode, events, loop_metadata = loop_data
+
+        # Show save dialog through the loops management panel
+        if self.configuration_panel.loops_mgmt_panel_ref.save_current_loop(
+            mode, events, loop_metadata
+        ):
+            self._status.showMessage("✓ Loop saved successfully.")
+
+    def _load_loop(self, loop_data) -> None:
+        """Load a saved loop into the current view."""
+        self.mode_panel.load_loop_data(
+            loop_data.mode, loop_data.events, loop_data.loop_metadata
+        )
+        self._status.showMessage(f"✓ Loaded loop: {loop_data.name}")
 
     def closeEvent(self, event):
         self.stop_processing()

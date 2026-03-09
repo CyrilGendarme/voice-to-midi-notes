@@ -408,8 +408,16 @@ class ModePanel(QWidget):
         self.stop_btn.setEnabled(False)
         self.stop_btn.clicked.connect(self._stop)
 
+        self.save_loop_btn = QPushButton("💾  Save Loop")
+        self.save_loop_btn.setMinimumHeight(44)
+        self.save_loop_btn.setStyleSheet(
+            "background-color: #3498db; color: white; font-weight: bold; font-size: 14px;"
+        )
+        self.save_loop_btn.setEnabled(False)
+
         ctrl_layout.addWidget(self.start_btn)
         ctrl_layout.addWidget(self.stop_btn)
+        ctrl_layout.addWidget(self.save_loop_btn)
         layout.addLayout(ctrl_layout)
 
     # ------------------------------------------------------------------
@@ -449,7 +457,59 @@ class ModePanel(QWidget):
         self.capture_tabs.setEnabled(True)
         self.start_btn.setEnabled(True)
         self.stop_btn.setEnabled(False)
+        self.save_loop_btn.setEnabled(True)  # Can save after capturing
         self._on_stop()
+
+    def get_current_loop_data(self) -> tuple[str, dict, dict] | None:
+        """
+        Get the current captured loop data.
+
+        Returns:
+            Tuple of (mode, events, loop_metadata) or None if no loop captured
+        """
+        if self._sequencer is None:
+            return None
+
+        snapshot = self._sequencer.get_loop_snapshot()
+        events = snapshot.get("events", {})
+
+        if not events:
+            return None
+
+        mode = self.settings.mode  # "keyboard" or "drum"
+
+        loop_metadata = {
+            "total_steps": snapshot.get("total_steps", 16),
+            "steps_per_beat": snapshot.get("steps_per_beat", 4),
+            "beats_per_measure": snapshot.get("beats_per_measure", 4),
+            "measures_per_loop": snapshot.get("measures_per_loop", 2),
+        }
+
+        return mode, events, loop_metadata
+
+    def load_loop_data(self, mode: str, events: dict, loop_metadata: dict) -> None:
+        """
+        Load loop data into the sequencer visualization.
+
+        Args:
+            mode: "keyboard" or "drum"
+            events: Loop events dict {step: [notes], ...}
+            loop_metadata: Loop metadata dict
+        """
+        if self._sequencer is None:
+            return
+
+        # Set the mode
+        mode_index = 0 if mode == "keyboard" else 1
+        self.capture_tabs.setCurrentIndex(mode_index)
+
+        # Replace the captured loop with the loaded data
+        self._sequencer.transpose_captured_loop(
+            [(int(step), note) for step, notes in events.items() for note in notes]
+        )
+
+        # Refresh display
+        self._refresh_capture_views()
 
     @property
     def confidence_threshold(self) -> float:

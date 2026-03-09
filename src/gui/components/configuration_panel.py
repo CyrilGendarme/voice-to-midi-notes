@@ -6,9 +6,13 @@ from .input_panel import InputPanel
 from .output_panel import OutputPanel
 from .drum_calibration_panel import DrumCalibrationPanel
 from .drum_sequencer_panel import DrumSequencerPanel
+from .loop_categories_panel import LoopCategoriesPanel
+from .loops_management_panel import LoopsManagementPanel
 from config.settings import AppSettings
 from src.processing.voice_calibrator import VoiceCalibrator
 from src.processing.pitch_detector import PitchDetector
+from src.processing.loop_categories import LoopCategoriesManager
+from src.processing.loop_storage import LoopStorageManager
 
 
 class ConfigurationPanel(QWidget):
@@ -19,12 +23,16 @@ class ConfigurationPanel(QWidget):
         settings: AppSettings,
         voice_calibrator: VoiceCalibrator,
         pitch_detector: PitchDetector,
-        parent=None
+        categories_manager: LoopCategoriesManager,
+        storage_manager: LoopStorageManager,
+        parent=None,
     ):
         super().__init__(parent)
         self.settings = settings
         self.voice_calibrator = voice_calibrator
         self.pitch_detector = pitch_detector
+        self.categories_manager = categories_manager
+        self.storage_manager = storage_manager
         self._build_ui()
 
     def _build_ui(self):
@@ -50,6 +58,16 @@ class ConfigurationPanel(QWidget):
         self.drum_cal_panel = DrumCalibrationPanel(self.voice_calibrator, self.pitch_detector)
         tabs.addTab(self.drum_cal_panel, "🥁 Drum Calibration")
 
+        # Loop Categories subtab
+        self.loop_categories_panel = LoopCategoriesPanel(self.categories_manager)
+        tabs.addTab(self.loop_categories_panel, "📁 Loop Categories")
+
+        # Loop Storage subtab
+        self.loops_mgmt_panel = LoopsManagementPanel(
+            self.storage_manager, self.categories_manager
+        )
+        tabs.addTab(self.loops_mgmt_panel, "💾 Loop Storage")
+
         layout.addWidget(tabs)
 
     @property
@@ -71,3 +89,13 @@ class ConfigurationPanel(QWidget):
     def drum_cal_panel_ref(self):
         """Expose drum calibration panel for external access."""
         return self.drum_cal_panel
+
+    @property
+    def loop_categories_panel_ref(self):
+        """Expose loop categories panel for external access."""
+        return self.loop_categories_panel
+
+    @property
+    def loops_mgmt_panel_ref(self):
+        """Expose loop storage/management panel for external access."""
+        return self.loops_mgmt_panel
