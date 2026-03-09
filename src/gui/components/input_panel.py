@@ -3,9 +3,9 @@ from PyQt6.QtWidgets import (
     QPushButton, QFileDialog, QGroupBox, QSpinBox
 )
 from PyQt6.QtCore import Qt
-import sounddevice as sd
 
 from config.settings import AppSettings
+from src.audio.device_probe import get_available_input_devices
 
 
 class InputPanel(QWidget):
@@ -73,11 +73,17 @@ class InputPanel(QWidget):
     # ------------------------------------------------------------------
 
     def _populate_devices(self):
+        """Populate device combo with only available (plugged-in) devices."""
         self.device_combo.clear()
-        devices = sd.query_devices()
-        for i, d in enumerate(devices):
-            if d["max_input_channels"] > 0:
-                self.device_combo.addItem(f"[{i}] {d['name']}", userData=i)
+        available_devices = get_available_input_devices()
+
+        if not available_devices:
+            self.device_combo.addItem("(no audio devices found)", userData=-1)
+        else:
+            for device in available_devices:
+                label = f"[{device['id']}] {device['name']} ({device['channels']}ch)"
+                self.device_combo.addItem(label, userData=device["id"])
+
         if self.device_combo.count() > 0:
             self.selected_device = self.device_combo.currentData()
         self.device_combo.currentIndexChanged.connect(self._on_device_changed)
