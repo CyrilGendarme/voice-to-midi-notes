@@ -141,14 +141,16 @@ class DrumSequencer:
         logger.info("DrumSequencer started.")
 
     def stop(self) -> None:
-        """Stop the clock thread and discard pending hits."""
+        """Stop the clock thread and discard pending hits.
+
+        Captured loop notes are preserved so they can be restored after restart.
+        """
         self._running = False
         if self._thread:
             self._thread.join(timeout=2.0)
             self._thread = None
         with self._lock:
             self._pending.clear()
-            self._captured_loop.clear()
         self.current_abs_step = 0
         self.current_step_in_loop = 0
         self.current_beat_in_measure = 0

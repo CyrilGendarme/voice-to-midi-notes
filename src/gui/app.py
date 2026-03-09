@@ -289,6 +289,11 @@ class MainWindow(QMainWindow):
 
     def start_processing(self) -> None:
         try:
+            # Save captured notes from previous session if any
+            saved_notes = []
+            if self._sequencer:
+                saved_notes = self._sequencer.get_captured_notes()
+
             audio_in = self._build_input()
             self._midi_output = self._build_output()
             audio_out = AudioOutput(sample_rate=self.settings.audio.sample_rate)
@@ -301,7 +306,14 @@ class MainWindow(QMainWindow):
             # Start audio out so metronome can be toggled without restart.
             audio_out.start()
             self._sequencer.start(self._midi_output, audio_out.write)
+
+            # Restore previously captured notes if any
+            if saved_notes:
+                self._sequencer.transpose_captured_loop(saved_notes)
+                self._sequencer.request_reset()  # Start from the beginning
+
             self.mode_panel.attach_sequencer(self._sequencer)
+            self.mode_panel.set_midi_output(self._midi_output)
             self.configuration_panel.grid_panel_ref.attach_sequencer(self._sequencer)
 
             mode = self._build_mode(self._midi_output)
@@ -340,7 +352,7 @@ class MainWindow(QMainWindow):
     def stop_processing(self) -> None:
         if self._sequencer:
             self._sequencer.stop()
-            self._sequencer = None
+            # Don't set to None - keep it so notes can be retrieved on restart
         self.mode_panel.attach_sequencer(None)
         self.configuration_panel.grid_panel_ref.attach_sequencer(None)
         if self._processor:

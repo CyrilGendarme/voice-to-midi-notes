@@ -64,7 +64,12 @@ class DrumLoopGridView(QWidget):
     def __init__(self, parent=None):
         super().__init__(parent)
         self._snapshot = _empty_snapshot()
+        self._sequencer = None
         self.setMinimumHeight(220)
+
+    def set_sequencer(self, sequencer) -> None:
+        """Provide sequencer reference for erase functionality."""
+        self._sequencer = sequencer
 
     def clear(self) -> None:
         self._snapshot = _empty_snapshot()
@@ -157,12 +162,17 @@ class PianoLoopView(QWidget):
         self._snapshot = _empty_snapshot()
         self._tonality: str | None = None
         self.setMinimumHeight(260)
+        self._sequencer = None  # Reference to sequencer for updating captured notes
 
         # Erase mode
         self.erase_mode = False
         self.setMouseTracking(True)
         self._last_erased_notes = set()  # Track notes already erased in this drag
         self._mouse_down = False
+
+    def set_sequencer(self, sequencer) -> None:
+        """Set the sequencer reference for updating captured notes."""
+        self._sequencer = sequencer
 
     def clear(self) -> None:
         self._snapshot = _empty_snapshot()
@@ -278,14 +288,14 @@ class PianoLoopView(QWidget):
 
     def mousePressEvent(self, event) -> None:
         """Start erasing notes on left mouse click."""
-        if self.erase_mode and event.button() == 1:  # Left click
+        if self.erase_mode and event.button() == Qt.MouseButton.LeftButton:
             self._mouse_down = True
             self._last_erased_notes = set()
             self._erase_at_position(event.pos())
 
     def mouseReleaseEvent(self, event) -> None:
         """Stop erasing on mouse release."""
-        if self.erase_mode and event.button() == 1:
+        if self.erase_mode and event.button() == Qt.MouseButton.LeftButton:
             self._mouse_down = False
             self._last_erased_notes = set()
 
@@ -340,10 +350,23 @@ class PianoLoopView(QWidget):
         if erase_key in self._last_erased_notes:
             return
 
-        # Remove the note if it exists at this step
-        if str(step) in events and note in events[str(step)]:
-            events[str(step)].remove(note)
+        # Remove the note if it exists at this step (events dict uses int keys)
+        if step in events and note in events[step]:
+            # Convert tuple to list for modification
+            events[step] = list(events[step])
+            events[step].remove(note)
             self._last_erased_notes.add(erase_key)
+
+            # Update the sequencer's captured loop
+            if self._sequencer:
+                # Collect all remaining notes from the events
+                remaining_notes = []
+                for step_num, notes_list in events.items():
+                    for note_val in notes_list:
+                        remaining_notes.append((step_num, note_val))
+                # Update the sequencer
+                self._sequencer.transpose_captured_loop(remaining_notes)
+
             self.update()
 
 
@@ -367,12 +390,18 @@ class ModePanel(QWidget):
         self._on_stop = on_stop
         self._running = False
         self._sequencer: DrumSequencer | None = None
+        self._midi_output = None
+        self._playback_active = False
         self._build_ui()
 
         self._capture_timer = QTimer(self)
         self._capture_timer.setInterval(40)
         self._capture_timer.timeout.connect(self._refresh_capture_views)
         self._capture_timer.start()
+
+        self._playback_timer = QTimer(self)
+        self._playback_timer.setInterval(50)  # 50ms update for smooth playback
+        self._playback_timer.timeout.connect(self._playback_tick)
 
     def _build_ui(self):
         layout = QVBoxLayout(self)
@@ -441,8 +470,37 @@ class ModePanel(QWidget):
         self.erase_btn = QPushButton("🗑️ Erase")
         self.erase_btn.setCheckable(True)
         self.erase_btn.setMaximumWidth(100)
+        self.erase_btn.setStyleSheet(
+            """
+            QPushButton {
+                background-color: #6c757d; 
+                color: white; 
+                font-weight: bold;
+                border-radius: 3px;
+                padding: 4px 8px;
+            }
+            QPushButton:checked {
+                background-color: #e74c3c;
+                border: 2px solid #c0392b;
+            }
+            QPushButton:hover {
+                background-color: #5a6268;
+            }
+            QPushButton:checked:hover {
+                background-color: #d62c1a;
+            }
+            """
+        )
         self.erase_btn.clicked.connect(self._toggle_erase_mode)
         transpose_row.addWidget(self.erase_btn)
+
+        self.empty_grid_btn = QPushButton("🧹 Empty Grid")
+        self.empty_grid_btn.setMaximumWidth(130)
+        self.empty_grid_btn.setStyleSheet(
+            "background-color: #f39c12; color: white; font-weight: bold;"
+        )
+        self.empty_grid_btn.clicked.connect(self._empty_grid)
+        transpose_row.addWidget(self.empty_grid_btn)
 
         transpose_row.addStretch()
 
@@ -495,6 +553,15 @@ class ModePanel(QWidget):
         self.stop_btn.setEnabled(False)
         self.stop_btn.clicked.connect(self._stop)
 
+        self.playback_btn = QPushButton("🎤  Playback")
+        self.playback_btn.setCheckable(True)
+        self.playback_btn.setMinimumHeight(44)
+        self.playback_btn.setStyleSheet(
+            "background-color: #9b59b6; color: white; font-weight: bold; font-size: 14px;"
+        )
+        self.playback_btn.setEnabled(False)
+        self.playback_btn.clicked.connect(self._toggle_playback)
+
         self.save_loop_btn = QPushButton("💾  Save Loop")
         self.save_loop_btn.setMinimumHeight(44)
         self.save_loop_btn.setStyleSheet(
@@ -504,16 +571,20 @@ class ModePanel(QWidget):
 
         ctrl_layout.addWidget(self.start_btn)
         ctrl_layout.addWidget(self.stop_btn)
+        ctrl_layout.addWidget(self.playback_btn)
         ctrl_layout.addWidget(self.save_loop_btn)
         layout.addLayout(ctrl_layout)
 
     # ------------------------------------------------------------------
 
     def attach_sequencer(self, sequencer: "DrumSequencer | None") -> None:
-        self._sequencer = sequencer
-        if self._sequencer is None:
-            # Keep the notes on the grid when stopping (don't clear)
+        if sequencer is None:
+            # Keep the last sequencer reference so loop edits still work while stopped.
             return
+        self._sequencer = sequencer
+        # Provide sequencer reference to views for erase functionality
+        self.keyboard_roll.set_sequencer(sequencer)
+        self.drum_grid.set_sequencer(sequencer)
         self._refresh_capture_views()
 
     def _refresh_capture_views(self) -> None:
@@ -537,6 +608,7 @@ class ModePanel(QWidget):
         self.capture_tabs.setEnabled(False)
         self.start_btn.setEnabled(False)
         self.stop_btn.setEnabled(True)
+        self.playback_btn.setEnabled(False)  # Disable playback during capture
         self._on_start()
 
     def _stop(self):
@@ -544,6 +616,17 @@ class ModePanel(QWidget):
         self.capture_tabs.setEnabled(True)
         self.start_btn.setEnabled(True)
         self.stop_btn.setEnabled(False)
+
+        # Stop playback if active
+        if self._playback_active:
+            self._stop_playback()
+
+        # Enable playback if there are captured notes
+        snapshot = self._sequencer.get_loop_snapshot() if self._sequencer else None
+        has_notes = bool(
+            snapshot and snapshot.get("events") and any(snapshot["events"].values())
+        )
+        self.playback_btn.setEnabled(has_notes)
         self.save_loop_btn.setEnabled(True)  # Can save after capturing
         self._on_stop()
 
@@ -665,4 +748,115 @@ class ModePanel(QWidget):
         self.keyboard_roll.erase_mode = self.erase_btn.isChecked()
         self.keyboard_roll._mouse_down = False
         self.keyboard_roll._last_erased_notes = set()
+        # Change cursor to indicate erase mode
+        if self.erase_btn.isChecked():
+            self.keyboard_roll.setCursor(Qt.CursorShape.CrossCursor)
+        else:
+            self.keyboard_roll.setCursor(Qt.CursorShape.ArrowCursor)
         self.keyboard_roll.update()
+
+    def _empty_grid(self) -> None:
+        """Clear all notes from the current captured loop."""
+        if self._sequencer is None:
+            return
+
+        if self._playback_active:
+            self._stop_playback()
+
+        self._sequencer.transpose_captured_loop([])
+        self._refresh_capture_views()
+        self.playback_btn.setEnabled(False)
+        self.save_loop_btn.setEnabled(False)
+
+    def set_midi_output(self, midi_output) -> None:
+        """Set the MIDI output for playback."""
+        self._midi_output = midi_output
+
+    def _toggle_playback(self) -> None:
+        """Toggle playback of captured loop."""
+        if self.playback_btn.isChecked():
+            self._start_playback()
+        else:
+            self._stop_playback()
+
+    def _start_playback(self) -> None:
+        """Start playing back the captured loop."""
+        if not self._midi_output or not self._sequencer:
+            self.playback_btn.setChecked(False)
+            return
+
+        snapshot = self._sequencer.get_loop_snapshot()
+        if not snapshot or not snapshot.get("events"):
+            self.playback_btn.setChecked(False)
+            return
+
+        self._playback_active = True
+        self._playback_step = 0
+        self._playback_total_steps = snapshot.get("total_steps", 16)
+        self._playback_events = snapshot.get("events", {})
+        self._playback_active_notes = {}  # Track playing notes per channel
+        self._playback_tick_count = 0
+        self._playback_bpm = self.settings.drum_sequencer.bpm
+        self._playback_steps_per_beat = self.settings.drum_sequencer.steps_per_beat
+        self._timer_interval_ms = 50  # From playback_timer interval
+        # ms per step = (60000 ms/min / BPM) / steps_per_beat
+        self._ms_per_step = (60000 / self._playback_bpm) / self._playback_steps_per_beat
+        self._ticks_per_step = self._ms_per_step / self._timer_interval_ms
+        self._playback_last_step = -1
+        self._playback_timer.start()
+
+    def _stop_playback(self) -> None:
+        """Stop playback and silence all notes."""
+        self._playback_timer.stop()
+        self._playback_active = False
+
+        # Send note-offs for all active notes
+        if self._midi_output:
+            for channel, notes in self._playback_active_notes.items():
+                for note in notes:
+                    self._midi_output.send_note_off(note, channel)
+
+        self._playback_active_notes = {}
+        self.playback_btn.setChecked(False)
+
+    def _playback_tick(self) -> None:
+        """Playback timer callback to emit notes at appropriate times."""
+        if not self._playback_active or not self._midi_output:
+            self._stop_playback()
+            return
+
+        self._playback_tick_count += 1
+
+        # Calculate current step based on ticks
+        current_step = (
+            int(self._playback_tick_count / self._ticks_per_step)
+            if self._ticks_per_step > 0
+            else 0
+        )
+        current_step = current_step % max(1, self._playback_total_steps)
+
+        # Only update notes when step changes
+        if current_step == self._playback_last_step:
+            return
+
+        self._playback_last_step = current_step
+
+        # Turn off notes from previous step
+        for channel, notes in list(self._playback_active_notes.items()):
+            for note in list(notes):
+                self._midi_output.send_note_off(note, channel)
+                notes.discard(note)
+
+        # Turn on notes for current step
+        step_key = str(current_step)
+        if step_key in self._playback_events:
+            for note in self._playback_events[step_key]:
+                channel = 1  # Default channel
+                # Use channel 10 for drum mode
+                if self.settings.mode == "drum":
+                    channel = 10
+
+                self._midi_output.send_note_on(note, 100, channel)
+                if channel not in self._playback_active_notes:
+                    self._playback_active_notes[channel] = set()
+                self._playback_active_notes[channel].add(note)
