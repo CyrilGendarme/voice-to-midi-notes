@@ -7,7 +7,6 @@ from .output_panel import OutputPanel
 from .drum_calibration_panel import DrumCalibrationPanel
 from .drum_sequencer_panel import DrumSequencerPanel
 from .loop_categories_panel import LoopCategoriesPanel
-from .loops_management_panel import LoopsManagementPanel
 from config.settings import AppSettings
 from src.processing.voice_calibrator import VoiceCalibrator
 from src.processing.pitch_detector import PitchDetector
@@ -62,12 +61,6 @@ class ConfigurationPanel(QWidget):
         self.loop_categories_panel = LoopCategoriesPanel(self.categories_manager)
         tabs.addTab(self.loop_categories_panel, "📁 Loop Categories")
 
-        # Loop Storage subtab
-        self.loops_mgmt_panel = LoopsManagementPanel(
-            self.storage_manager, self.categories_manager
-        )
-        tabs.addTab(self.loops_mgmt_panel, "💾 Loop Storage")
-
         layout.addWidget(tabs)
 
     @property
@@ -94,8 +87,3 @@ class ConfigurationPanel(QWidget):
     def loop_categories_panel_ref(self):
         """Expose loop categories panel for external access."""
         return self.loop_categories_panel
-
-    @property
-    def loops_mgmt_panel_ref(self):
-        """Expose loop storage/management panel for external access."""
-        return self.loops_mgmt_panel

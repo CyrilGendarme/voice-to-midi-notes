@@ -9,12 +9,12 @@ from loguru import logger
 _probe_cache = {}
 
 # Known problematic device drivers/patterns to skip
+# Note: Keep this conservative - only skip devices known to cause problems
 SKIP_DEVICE_PATTERNS = [
-    "WDM-KS",
-    "Stereo Mix",
-    "WASAPI loopback",
-    "Virtual",
-    "Headset - VoIP",
+    "WDM-KS",  # Windows Driver Model - often incompatible with PortAudio
+    "Stereo Mix",  # Windows virtual recording device
+    "WASAPI loopback",  # Windows virtual loopback
+    "Stereo Mixer",  # Alternative name for stereo mix
 ]
 
 
@@ -29,25 +29,28 @@ def _should_skip_device(device_info: dict, device_name: str) -> bool:
     Returns:
         True if device should be skipped, False otherwise
     """
-    # Skip devices with no input channels or very low latency info
+    # Skip devices with no input channels
     if device_info.get("max_input_channels", 0) <= 0:
         return True
 
     # Skip known problematic device types
     for pattern in SKIP_DEVICE_PATTERNS:
         if pattern.lower() in device_name.lower():
+            logger.debug(
+                f"Device '{device_name}': Skipped (matches pattern '{pattern}')"
+            )
             return True
 
     return False
 
 
-def _probe_input_device(device_id: int, timeout: float = 0.3) -> bool:
+def _probe_input_device(device_id: int, timeout: float = 0.5) -> bool:
     """
     Test if an input device is actually accessible.
 
     Args:
         device_id: Device index to probe
-        timeout: Timeout in seconds for the probe (reduced for faster startup)
+        timeout: Timeout in seconds for the probe
 
     Returns:
         True if device is accessible, False otherwise
@@ -65,8 +68,7 @@ def _probe_input_device(device_id: int, timeout: float = 0.3) -> bool:
                 pass
             return True
         except Exception as e:
-            # Only log unexpected errors at trace level to reduce noise
-            logger.trace(f"Input device {device_id} probe failed: {e}")
+            logger.debug(f"Device {device_id} probe failed: {str(e)[:80]}")
             return False
 
     # Run probe in a thread with timeout to avoid blocking
@@ -84,13 +86,13 @@ def _probe_input_device(device_id: int, timeout: float = 0.3) -> bool:
     return result[0]
 
 
-def _probe_output_device(device_id: int, timeout: float = 0.3) -> bool:
+def _probe_output_device(device_id: int, timeout: float = 0.5) -> bool:
     """
     Test if an output device is actually accessible.
 
     Args:
         device_id: Device index to probe
-        timeout: Timeout in seconds for the probe (reduced for faster startup)
+        timeout: Timeout in seconds for the probe
 
     Returns:
         True if device is accessible, False otherwise
@@ -104,8 +106,7 @@ def _probe_output_device(device_id: int, timeout: float = 0.3) -> bool:
                 pass
             return True
         except Exception as e:
-            # Only log unexpected errors at trace level to reduce noise
-            logger.trace(f"Output device {device_id} probe failed: {e}")
+            logger.debug(f"Device {device_id} probe failed: {str(e)[:80]}")
             return False
 
     # Run probe in a thread with timeout to avoid blocking
@@ -135,15 +136,31 @@ def get_available_input_devices() -> list[dict]:
     available = []
     devices = sd.query_devices()
 
+    logger.debug(f"System reports {len(devices)} total audio devices")
+
     # Candidates to probe (after filtering)
     candidates = []
 
     for i, d in enumerate(devices):
+        device_name = d.get("name", "Unknown")
+        max_input = d.get("max_input_channels", 0)
+
         # Skip devices that are clearly unusable
-        if _should_skip_device(d, d.get("name", "")):
+        if _should_skip_device(d, device_name):
+            logger.debug(f"Device {i} ('{device_name}'): Filtered out")
             continue
 
-        candidates.append((i, d))
+        if max_input > 0:
+            logger.debug(
+                f"Device {i} ('{device_name}'): Queued for probing ({max_input} input channels)"
+            )
+            candidates.append((i, d))
+        else:
+            logger.debug(f"Device {i} ('{device_name}'): No input channels, skipping")
+
+    logger.info(
+        f"Probing {len(candidates)} candidate input devices (filtered from {len(devices)} total)"
+    )
 
     # Probe candidates in parallel for faster startup
     with ThreadPoolExecutor(max_workers=3) as executor:
@@ -155,18 +172,35 @@ def get_available_input_devices() -> list[dict]:
         for future in as_completed(futures):
             device_id, device_info = futures[future]
             try:
+                device_name = device_info.get("name", "Unknown")
                 if future.result():
+                    logger.debug(
+                        f"Device {device_id} ('{device_name}'): ✓ Accessible - Added to available list"
+                    )
                     available.append(
                         {
                             "id": device_id,
-                            "name": device_info["name"],
+                            "name": device_name,
                             "channels": device_info["max_input_channels"],
                         }
                     )
+                else:
+                    logger.debug(
+                        f"Device {device_id} ('{device_name}'): ✗ Probe failed - Not accessible"
+                    )
             except Exception as e:
-                logger.trace(f"Error checking input device {device_id}: {e}")
+                logger.debug(f"Error checking device {device_id}: {e}")
 
     logger.info(f"Found {len(available)} available input device(s)")
+
+    if not available:
+        logger.warning("⚠️  No input devices found!")
+        logger.warning("   → Check that microphone is connected")
+        logger.warning("   → Update audio drivers from manufacturer")
+        logger.warning(
+            "   → Run 'python debug_audio_devices.py' for detailed diagnostics"
+        )
+
     return available
 
 
@@ -182,18 +216,31 @@ def get_available_output_devices() -> list[dict]:
     available = []
     devices = sd.query_devices()
 
+    logger.debug(f"System reports {len(devices)} total audio devices")
+
     # Candidates to probe (after filtering)
     candidates = []
 
     for i, d in enumerate(devices):
-        # Skip devices that are clearly unusable
-        if d.get("max_output_channels", 0) <= 0:
+        device_name = d.get("name", "Unknown")
+        max_output = d.get("max_output_channels", 0)
+
+        # Skip devices with no output channels
+        if max_output <= 0:
             continue
 
-        if _should_skip_device(d, d.get("name", "")):
+        if _should_skip_device(d, device_name):
+            logger.debug(f"Device {i} ('{device_name}'): Filtered out")
             continue
 
+        logger.debug(
+            f"Device {i} ('{device_name}'): Queued for probing ({max_output} output channels)"
+        )
         candidates.append((i, d))
+
+    logger.info(
+        f"Probing {len(candidates)} candidate output devices (filtered from {len(devices)} total)"
+    )
 
     # Probe candidates in parallel for faster startup
     with ThreadPoolExecutor(max_workers=3) as executor:
@@ -205,16 +252,30 @@ def get_available_output_devices() -> list[dict]:
         for future in as_completed(futures):
             device_id, device_info = futures[future]
             try:
+                device_name = device_info.get("name", "Unknown")
                 if future.result():
+                    logger.debug(
+                        f"Device {device_id} ('{device_name}'): ✓ Accessible - Added to available list"
+                    )
                     available.append(
                         {
                             "id": device_id,
-                            "name": device_info["name"],
+                            "name": device_name,
                             "channels": device_info["max_output_channels"],
                         }
                     )
+                else:
+                    logger.debug(
+                        f"Device {device_id} ('{device_name}'): ✗ Probe failed - Not accessible"
+                    )
             except Exception as e:
-                logger.trace(f"Error checking output device {device_id}: {e}")
+                logger.debug(f"Error checking device {device_id}: {e}")
 
     logger.info(f"Found {len(available)} available output device(s)")
+
+    if not available:
+        logger.warning("⚠️  No output devices found!")
+        logger.warning("   → Check that speakers/headphones are connected")
+        logger.warning("   → Update audio drivers from manufacturer")
+
     return available

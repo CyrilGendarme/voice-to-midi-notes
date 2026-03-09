@@ -214,9 +214,6 @@ class MainWindow(QMainWindow):
 
         # -- Signal connections for loop management --
         self.mode_panel.save_loop_btn.clicked.connect(self._save_current_loop)
-        self.configuration_panel.loops_mgmt_panel_ref.loop_loaded.connect(
-            self._load_loop
-        )
         self.storage_panel.loops_tab.loop_loaded.connect(self._load_loop)
 
     # ------------------------------------------------------------------
@@ -363,14 +360,42 @@ class MainWindow(QMainWindow):
 
         mode, events, loop_metadata = loop_data
 
-        # Show save dialog through the loops management panel
-        if self.configuration_panel.loops_mgmt_panel_ref.save_current_loop(
-            mode, events, loop_metadata
-        ):
+        # Show save dialog
+        from src.gui.components.loops_management_panel import SaveLoopDialog
+
+        dialog = SaveLoopDialog(self.loop_categories_manager, self)
+        if dialog.exec() == 1:  # QDialog.DialogCode.Accepted
+            name, category = dialog.get_data()
+            if not name:
+                from PyQt6.QtWidgets import QMessageBox
+
+                QMessageBox.warning(self, "Empty Name", "Please enter a loop name.")
+                return
+
+            self.loop_storage_manager.save_loop(
+                name, category, mode, events, loop_metadata
+            )
             self._status.showMessage("✓ Loop saved successfully.")
 
-    def _load_loop(self, loop_data) -> None:
+            # Refresh storage panel to show new loop
+            if hasattr(self, "storage_panel") and hasattr(
+                self.storage_panel, "loops_tab"
+            ):
+                self.storage_panel.loops_tab._refresh_loop_list()
+
+    def _load_loop(self, loop_id_or_data) -> None:
         """Load a saved loop into the current view."""
+        # Handle both string loop_id and LoopData objects
+        if isinstance(loop_id_or_data, str):
+            loop_data = self.loop_storage_manager.load_loop(loop_id_or_data)
+            if not loop_data:
+                from PyQt6.QtWidgets import QMessageBox
+
+                QMessageBox.warning(self, "Error", "Failed to load loop.")
+                return
+        else:
+            loop_data = loop_id_or_data
+
         self.mode_panel.load_loop_data(
             loop_data.mode, loop_data.events, loop_data.loop_metadata
         )
