@@ -6,6 +6,7 @@ from .input_panel import InputPanel
 from .output_panel import OutputPanel
 from .drum_calibration_panel import DrumCalibrationPanel
 from .drum_sequencer_panel import DrumSequencerPanel
+from .keyboard_settings_panel import KeyboardSettingsPanel
 from .loop_categories_panel import LoopCategoriesPanel
 from config.settings import AppSettings
 from src.processing.voice_calibrator import VoiceCalibrator
@@ -53,6 +54,10 @@ class ConfigurationPanel(QWidget):
         self.grid_panel = DrumSequencerPanel(self.settings.drum_sequencer)
         tabs.addTab(self.grid_panel, "Grid")
 
+        # Keyboard Settings subtab
+        self.keyboard_settings_panel = KeyboardSettingsPanel(self.settings.keyboard)
+        tabs.addTab(self.keyboard_settings_panel, "⌨️ Keyboard")
+
         # Drum Calibration subtab
         self.drum_cal_panel = DrumCalibrationPanel(self.voice_calibrator, self.pitch_detector)
         tabs.addTab(self.drum_cal_panel, "🥁 Drum Calibration")
@@ -77,6 +82,11 @@ class ConfigurationPanel(QWidget):
     def grid_panel_ref(self):
         """Expose grid panel for external access."""
         return self.grid_panel
+
+    @property
+    def keyboard_settings_panel_ref(self):
+        """Expose keyboard settings panel for external access."""
+        return self.keyboard_settings_panel
 
     @property
     def drum_cal_panel_ref(self):

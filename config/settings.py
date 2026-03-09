@@ -67,12 +67,21 @@ class VocoderSettings(BaseModel):
     gain_db: float = 0.0
 
 
+class KeyboardSettings(BaseModel):
+    """Keyboard mode specific settings."""
+
+    capture_mode: Literal["multi_notes", "single_note", "chord"] = "single_note"
+    chord_voicing: Literal["triad", "power", "seventh"] = "triad"  # chord type
+    tonality: Literal["major", "minor", "pentatonic"] = "major"  # scale type
+
+
 class AppSettings(BaseModel):
     audio: AudioSettings = AudioSettings()
     midi: MidiSettings = MidiSettings()
     drum_mapping: DrumMappingSettings = DrumMappingSettings()
     drum_sequencer: DrumSequencerSettings = DrumSequencerSettings()
     vocoder: VocoderSettings = VocoderSettings()
+    keyboard: KeyboardSettings = KeyboardSettings()
     mode: Literal["keyboard", "drum"] = "keyboard"
     input_type: Literal["mic", "file", "software"] = "mic"
     output_type: Literal["midi_live", "midi_file", "audio", "speakers_only"] = (

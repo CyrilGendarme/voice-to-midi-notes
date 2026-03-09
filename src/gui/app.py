@@ -269,6 +269,9 @@ class MainWindow(QMainWindow):
                 velocity=self.settings.midi.velocity_default,
                 confidence_threshold=self.mode_panel.confidence_threshold,
                 sequencer=self._sequencer,
+                capture_mode=self.settings.keyboard.capture_mode,
+                chord_voicing=self.settings.keyboard.chord_voicing,
+                tonality=self.settings.keyboard.tonality,
             )
         drum_cal_panel = self.configuration_panel.drum_cal_panel_ref
         profile_name = drum_cal_panel.selected_profile
