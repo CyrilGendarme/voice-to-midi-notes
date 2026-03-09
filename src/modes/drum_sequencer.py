@@ -209,6 +209,22 @@ class DrumSequencer:
             "events": events,
         }
 
+    def get_captured_notes(self) -> list[tuple[int, int]]:
+        """Return all captured notes as (step, note) tuples (thread-safe)."""
+        with self._lock:
+            result = []
+            for step, notes in self._captured_loop.items():
+                for note in notes:
+                    result.append((step, note))
+            return result
+
+    def transpose_captured_loop(self, transposed_notes: list[tuple[int, int]]) -> None:
+        """Replace captured loop with transposed notes (thread-safe)."""
+        with self._lock:
+            self._captured_loop.clear()
+            for step, note in transposed_notes:
+                self._captured_loop.setdefault(step, []).append(note)
+
     def request_reset(self) -> None:
         """Re-start the loop from beat 1 (safe to call from any thread)."""
         self._reset_requested = True

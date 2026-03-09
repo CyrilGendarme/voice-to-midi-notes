@@ -17,6 +17,11 @@ from PyQt6.QtWidgets import (
 
 from config.settings import AppSettings
 from src.processing.tonality_analyzer import analyze_tonality
+from src.processing.transposition import (
+    transpose_notes_by_semitones,
+    transpose_notes_by_octave,
+    transpose_to_next_tonality,
+)
 
 if TYPE_CHECKING:
     from src.modes.drum_sequencer import DrumSequencer
@@ -310,6 +315,54 @@ class ModePanel(QWidget):
         )
         keyboard_layout.addWidget(self.tonality_label)
 
+        # -- Transpose controls --
+        transpose_group = QGroupBox("Transpose")
+        transpose_layout = QVBoxLayout(transpose_group)
+
+        # Row 1: Semitone transpose
+        semitone_row = QHBoxLayout()
+        semitone_row.addWidget(QLabel("Semitone:"))
+        self.semitone_down_btn = QPushButton("▼")
+        self.semitone_down_btn.setMaximumWidth(40)
+        self.semitone_down_btn.clicked.connect(self._transpose_semitone_down)
+        semitone_row.addWidget(self.semitone_down_btn)
+        self.semitone_up_btn = QPushButton("▲")
+        self.semitone_up_btn.setMaximumWidth(40)
+        self.semitone_up_btn.clicked.connect(self._transpose_semitone_up)
+        semitone_row.addWidget(self.semitone_up_btn)
+        semitone_row.addStretch()
+        transpose_layout.addLayout(semitone_row)
+
+        # Row 2: Octave transpose
+        octave_row = QHBoxLayout()
+        octave_row.addWidget(QLabel("Octave:"))
+        self.octave_down_btn = QPushButton("▼")
+        self.octave_down_btn.setMaximumWidth(40)
+        self.octave_down_btn.clicked.connect(self._transpose_octave_down)
+        octave_row.addWidget(self.octave_down_btn)
+        self.octave_up_btn = QPushButton("▲")
+        self.octave_up_btn.setMaximumWidth(40)
+        self.octave_up_btn.clicked.connect(self._transpose_octave_up)
+        octave_row.addWidget(self.octave_up_btn)
+        octave_row.addStretch()
+        transpose_layout.addLayout(octave_row)
+
+        # Row 3: Tonality transpose
+        tonality_row = QHBoxLayout()
+        tonality_row.addWidget(QLabel("Tonality:"))
+        self.tonality_down_btn = QPushButton("▼")
+        self.tonality_down_btn.setMaximumWidth(40)
+        self.tonality_down_btn.clicked.connect(self._transpose_tonality_down)
+        tonality_row.addWidget(self.tonality_down_btn)
+        self.tonality_up_btn = QPushButton("▲")
+        self.tonality_up_btn.setMaximumWidth(40)
+        self.tonality_up_btn.clicked.connect(self._transpose_tonality_up)
+        tonality_row.addWidget(self.tonality_up_btn)
+        tonality_row.addStretch()
+        transpose_layout.addLayout(tonality_row)
+
+        keyboard_layout.addWidget(transpose_group)
+
         self.keyboard_roll = PianoLoopView()
         keyboard_layout.addWidget(self.keyboard_roll, stretch=1)
 
@@ -401,3 +454,61 @@ class ModePanel(QWidget):
     @property
     def confidence_threshold(self) -> float:
         return self.sensitivity_slider.value() / 100.0
+
+    # ------------------------------------------------------------------
+    # Transposition handlers
+    # ------------------------------------------------------------------
+
+    def _transpose_semitone_up(self) -> None:
+        """Transpose all notes up by one semitone."""
+        if self._sequencer is None:
+            return
+        notes = self._sequencer.get_captured_notes()
+        transposed = transpose_notes_by_semitones(notes, 1)
+        self._sequencer.transpose_captured_loop(transposed)
+        self._refresh_capture_views()
+
+    def _transpose_semitone_down(self) -> None:
+        """Transpose all notes down by one semitone."""
+        if self._sequencer is None:
+            return
+        notes = self._sequencer.get_captured_notes()
+        transposed = transpose_notes_by_semitones(notes, -1)
+        self._sequencer.transpose_captured_loop(transposed)
+        self._refresh_capture_views()
+
+    def _transpose_octave_up(self) -> None:
+        """Transpose all notes up by one octave."""
+        if self._sequencer is None:
+            return
+        notes = self._sequencer.get_captured_notes()
+        transposed = transpose_notes_by_octave(notes, 1)
+        self._sequencer.transpose_captured_loop(transposed)
+        self._refresh_capture_views()
+
+    def _transpose_octave_down(self) -> None:
+        """Transpose all notes down by one octave."""
+        if self._sequencer is None:
+            return
+        notes = self._sequencer.get_captured_notes()
+        transposed = transpose_notes_by_octave(notes, -1)
+        self._sequencer.transpose_captured_loop(transposed)
+        self._refresh_capture_views()
+
+    def _transpose_tonality_up(self) -> None:
+        """Transpose to the next tonality up."""
+        if self._sequencer is None:
+            return
+        notes = self._sequencer.get_captured_notes()
+        transposed = transpose_to_next_tonality(notes, direction=1)
+        self._sequencer.transpose_captured_loop(transposed)
+        self._refresh_capture_views()
+
+    def _transpose_tonality_down(self) -> None:
+        """Transpose to the next tonality down."""
+        if self._sequencer is None:
+            return
+        notes = self._sequencer.get_captured_notes()
+        transposed = transpose_to_next_tonality(notes, direction=-1)
+        self._sequencer.transpose_captured_loop(transposed)
+        self._refresh_capture_views()
