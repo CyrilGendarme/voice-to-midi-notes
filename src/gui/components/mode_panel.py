@@ -319,47 +319,45 @@ class ModePanel(QWidget):
         transpose_group = QGroupBox("Transpose")
         transpose_layout = QVBoxLayout(transpose_group)
 
-        # Row 1: Semitone transpose
-        semitone_row = QHBoxLayout()
-        semitone_row.addWidget(QLabel("Semitone:"))
+        # Single row: all transpose pairs side by side
+        transpose_row = QHBoxLayout()
+
+        transpose_row.addWidget(QLabel("Semitone:"))
         self.semitone_down_btn = QPushButton("▼")
         self.semitone_down_btn.setMaximumWidth(40)
         self.semitone_down_btn.clicked.connect(self._transpose_semitone_down)
-        semitone_row.addWidget(self.semitone_down_btn)
+        transpose_row.addWidget(self.semitone_down_btn)
         self.semitone_up_btn = QPushButton("▲")
         self.semitone_up_btn.setMaximumWidth(40)
         self.semitone_up_btn.clicked.connect(self._transpose_semitone_up)
-        semitone_row.addWidget(self.semitone_up_btn)
-        semitone_row.addStretch()
-        transpose_layout.addLayout(semitone_row)
+        transpose_row.addWidget(self.semitone_up_btn)
 
-        # Row 2: Octave transpose
-        octave_row = QHBoxLayout()
-        octave_row.addWidget(QLabel("Octave:"))
+        transpose_row.addSpacing(18)
+
+        transpose_row.addWidget(QLabel("Octave:"))
         self.octave_down_btn = QPushButton("▼")
         self.octave_down_btn.setMaximumWidth(40)
         self.octave_down_btn.clicked.connect(self._transpose_octave_down)
-        octave_row.addWidget(self.octave_down_btn)
+        transpose_row.addWidget(self.octave_down_btn)
         self.octave_up_btn = QPushButton("▲")
         self.octave_up_btn.setMaximumWidth(40)
         self.octave_up_btn.clicked.connect(self._transpose_octave_up)
-        octave_row.addWidget(self.octave_up_btn)
-        octave_row.addStretch()
-        transpose_layout.addLayout(octave_row)
+        transpose_row.addWidget(self.octave_up_btn)
 
-        # Row 3: Tonality transpose
-        tonality_row = QHBoxLayout()
-        tonality_row.addWidget(QLabel("Tonality:"))
+        transpose_row.addSpacing(18)
+
+        transpose_row.addWidget(QLabel("Tonality:"))
         self.tonality_down_btn = QPushButton("▼")
         self.tonality_down_btn.setMaximumWidth(40)
         self.tonality_down_btn.clicked.connect(self._transpose_tonality_down)
-        tonality_row.addWidget(self.tonality_down_btn)
+        transpose_row.addWidget(self.tonality_down_btn)
         self.tonality_up_btn = QPushButton("▲")
         self.tonality_up_btn.setMaximumWidth(40)
         self.tonality_up_btn.clicked.connect(self._transpose_tonality_up)
-        tonality_row.addWidget(self.tonality_up_btn)
-        tonality_row.addStretch()
-        transpose_layout.addLayout(tonality_row)
+        transpose_row.addWidget(self.tonality_up_btn)
+        transpose_row.addStretch()
+
+        transpose_layout.addLayout(transpose_row)
 
         keyboard_layout.addWidget(transpose_group)
 

@@ -266,16 +266,21 @@ class DrumSequencer:
         total_steps = s.steps_per_beat * s.beats_per_measure * s.measures_per_loop
         next_step_time = self._loop_start
 
+        def _apply_reset() -> None:
+            """Restart the transport from step 0 using current settings."""
+            nonlocal step_index, next_step_time
+            self._reset_requested = False
+            with self._lock:
+                self._pending.clear()
+                self._captured_loop.clear()
+            step_index = 0
+            self._loop_start = time.perf_counter()
+            next_step_time = self._loop_start
+
         while self._running:
             # ── BPM / structure change? ─────────────────────────────
             if self._reset_requested:
-                self._reset_requested = False
-                with self._lock:
-                    self._pending.clear()
-                    self._captured_loop.clear()
-                step_index = 0
-                self._loop_start = time.perf_counter()
-                next_step_time = self._loop_start
+                _apply_reset()
 
             # Re-read hot settings every step (cheap; pydantic attr reads fine)
             step_dur = 60.0 / (s.bpm * s.steps_per_beat)
@@ -286,12 +291,22 @@ class DrumSequencer:
             if sleep > 0.002:
                 time.sleep(sleep * 0.9)
             while time.perf_counter() < next_step_time:
+                if self._reset_requested:
+                    break
                 pass  # busy-spin the last fraction of a ms
+
+            # A reset can arrive while waiting. Apply it before emitting
+            # any stale step/metronome tick to avoid click doublets.
+            if self._reset_requested:
+                _apply_reset()
+                continue
 
             # ── Compute position ───────────────────────────────────
             step_in_loop = step_index % total_steps
             beat_in_measure = (step_in_loop // s.steps_per_beat) % s.beats_per_measure
-            measure_in_loop = (step_in_loop // (s.steps_per_beat * s.beats_per_measure)) % s.measures_per_loop
+            measure_in_loop = (
+                step_in_loop // (s.steps_per_beat * s.beats_per_measure)
+            ) % s.measures_per_loop
             is_beat = (step_in_loop % s.steps_per_beat) == 0
 
             # Update public state
@@ -329,7 +344,12 @@ class DrumSequencer:
             # ── User callback ──────────────────────────────────────
             if self.on_step:
                 try:
-                    self.on_step(step_in_loop, beat_in_measure, measure_in_loop, total_steps)
+                    self.on_step(
+                        step_in_loop,
+                        beat_in_measure,
+                        measure_in_loop,
+                        total_steps,
+                    )
                 except Exception:
                     pass
 
