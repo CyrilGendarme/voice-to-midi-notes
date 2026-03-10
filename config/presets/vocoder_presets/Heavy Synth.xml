@@ -1,5 +1,5 @@
 <?xml version='1.0' encoding='utf-8'?>
-<vocoder_preset name="Heavy Synth" version="1">
+<voocoder_preset name="Heavy Synth" version="1">
   <!-- Engine: sawtooth, low pitch, formant pushed down for bass feel -->
   <carrier type="sawtooth" pitch_hz="65.0" />
   <bands count="16" />
@@ -11,4 +11,4 @@
   <chorus enabled="false" depth_ms="5.0" rate_hz="1.0" />
   <distortion enabled="true" drive="0.65" />
   <gain db="2.0" />
-</vocoder_preset>
+</voocoder_preset>

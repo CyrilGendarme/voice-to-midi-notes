@@ -4,7 +4,7 @@ import scipy.signal as signal
 
 class EffectsChain:
     """
-    Simple post-vocoder effects chain.
+    Simple post-voocoder effects chain.
 
     Each effect is optional and can be toggled at runtime.
     Effects are applied in order: Reverb → Chorus → Distortion → Gain.

@@ -8,7 +8,7 @@ from .base_output import BaseOutput
 
 class AudioOutput(BaseOutput):
     """
-    Plays processed audio (e.g. vocoder output) directly to a sound device.
+    Plays processed audio (e.g. voocoder output) directly to a sound device.
 
     MIDI send methods are no-ops; the audio data is fed via ``write()``.
     """

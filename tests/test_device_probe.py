@@ -1,7 +1,10 @@
 """Test audio device probing functionality."""
 
 import pytest
-from src.audio.device_probe import get_available_input_devices, get_available_output_devices
+from src.input.device_probe import (
+    get_available_input_devices,
+    get_available_output_devices,
+)
 
 
 class TestDeviceProbing:

@@ -1,7 +1,7 @@
 # Voice to MIDI Notes
 
 Convert voice and audio input into MIDI events in real time — or record them to a `.mid` file.  
-Includes a **vocoder** for live voice effects and a **drum mode** with per-user voice calibration.
+Includes a **voocoder** for live voice effects and a **drum mode** with per-user voice calibration.
 
 ---
 
@@ -10,12 +10,12 @@ Includes a **vocoder** for live voice effects and a **drum mode** with per-user 
 | Feature | Detail |
 |---|---|
 | **Multiple inputs** | Live mic / USB interface, audio file (.wav .mp3 .flac …), virtual audio cable (VB-Audio, BlackHole, JACK) |
-| **Multiple outputs** | Live MIDI virtual port (DAW sync), `.mid` file export, direct audio output (vocoder) |
+| **Multiple outputs** | Live MIDI virtual port (DAW sync), `.mid` file export, direct audio output (voocoder) |
 | **Keyboard mode** | Voice pitch → MIDI note on/off with hysteresis and silence hold |
 | **Drum mode** | Percussive voice sounds → Kick / Snare / Hi-Hat / Crash (MIDI ch. 10) |
 | **Voice calibration** | Built-in wizard learns *your* voice's frequency ranges for drum mode |
-| **Vocoder** | Channel vocoder with sawtooth / square / noise / sine carrier, adjustable bands & formant shift |
-| **Effects chain** | Post-vocoder reverb, chorus, distortion, output gain |
+| **Voocoder** | Channel voocoder with sawtooth / square / noise / sine carrier, adjustable bands & formant shift |
+| **Effects chain** | Post-voocoder reverb, chorus, distortion, output gain |
 | **Dark GUI** | PyQt6 desktop app with real-time waveform and pitch confidence visualizer |
 
 ---
@@ -28,7 +28,7 @@ voice-to-midi-notes/
 │   ├── settings.py                  # Pydantic settings model
 │   └── presets/
 │       ├── drum_profiles/           # Saved voice calibration profiles (.json)
-│       └── vocoder_presets/
+│       └── voocoder_presets/
 ├── src/
 │   ├── main.py                      # Entry point
 │   ├── audio/
@@ -44,8 +44,8 @@ voice-to-midi-notes/
 │   ├── modes/
 │   │   ├── keyboard_mode.py         # Pitch → MIDI notes
 │   │   └── drum_mode.py             # Percussive sounds → drum hits
-│   ├── vocoder/
-│   │   ├── vocoder_engine.py        # Channel vocoder DSP
+│   ├── voocoder/
+│   │   ├── voocoder_engine.py        # Channel voocoder DSP
 │   │   └── effects_chain.py         # Reverb / chorus / distortion
 │   ├── output/
 │   │   ├── midi_output.py           # rtmidi virtual port
@@ -58,7 +58,7 @@ voice-to-midi-notes/
 │       │   ├── output_panel.py
 │       │   ├── mode_panel.py
 │       │   ├── drum_calibration_panel.py
-│       │   ├── vocoder_panel.py
+│       │   ├── voocoder_panel.py
 │       │   └── visualizer.py        # Waveform + pitch meter
 │       └── styles/theme.py          # Catppuccin-inspired dark theme
 └── tests/
@@ -109,7 +109,7 @@ python src/main.py
 2. **Output tab** — choose *Live MIDI*, *MIDI File*, or *Audio*.
 3. **Mode tab** — pick *Keyboard Notes* or *Drum Mode*, set sensitivity.
 4. *(Drum mode only)* **Drum Calibration tab** → run the voice-test wizard and save a profile.
-5. *(Optional)* **Vocoder tab** — enable and configure the carrier.
+5. *(Optional)* **Voocoder tab** — enable and configure the carrier.
 6. Press **▶ Start**.
 
 Your DAW should detect the `VoiceToMIDI` MIDI input automatically.

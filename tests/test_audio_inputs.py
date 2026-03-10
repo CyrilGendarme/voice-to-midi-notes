@@ -4,10 +4,10 @@ import threading
 import time
 from unittest.mock import MagicMock, patch
 
-from src.audio.base_input import BaseAudioInput
-from src.audio.file_input import FileInput
-from src.audio.mic_input import MicInput
-from src.audio.software_input import SoftwareInput
+from src.input.base_input import BaseAudioInput
+from src.input.file_input import FileInput
+from src.input.mic_input import MicInput
+from src.input.software_input import SoftwareInput
 
 
 # ---------------------------------------------------------------------------

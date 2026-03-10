@@ -3,9 +3,9 @@ import scipy.signal as signal
 from loguru import logger
 
 
-class VocoderEngine:
+class VoocoderEngine:
     """
-    Classic channel vocoder.
+    Classic channel voocoder.
 
     The voice signal is the **modulator**: its energy envelope per frequency
     band is extracted and applied to a synthetic **carrier** signal.
@@ -84,7 +84,7 @@ class VocoderEngine:
 
     def process(self, voice_chunk: np.ndarray, carrier_freq: float = None) -> np.ndarray:
         """
-        Apply the vocoder effect to *voice_chunk*.
+        Apply the voocoder effect to *voice_chunk*.
 
         Parameters
         ----------

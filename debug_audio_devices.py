@@ -88,7 +88,7 @@ def diagnose_devices():
     print("Device Filtering Status")
     print("=" * 70)
 
-    from src.audio.device_probe import SKIP_DEVICE_PATTERNS, INCLUDE_DEVICE_PATTERNS
+    from src.input.device_probe import SKIP_DEVICE_PATTERNS, INCLUDE_DEVICE_PATTERNS
 
     print(f"\nSkip patterns ({len(SKIP_DEVICE_PATTERNS)}):")
     for pattern in SKIP_DEVICE_PATTERNS:

@@ -1,10 +1,10 @@
 """
-preset_manager.py — Save and load vocoder presets as XML files.
+preset_manager.py — Save and load voocoder presets as XML files.
 
 XML schema example
 ------------------
 <?xml version='1.0' encoding='utf-8'?>
-<vocoder_preset name="My Preset" version="1">
+<voocoder_preset name="My Preset" version="1">
   <!-- Engine -->
   <carrier type="sawtooth" pitch_hz="130.0" />
   <bands count="16" />
@@ -16,7 +16,7 @@ XML schema example
   <chorus enabled="false" depth_ms="5.0" rate_hz="1.0" />
   <distortion enabled="false" drive="0.5" />
   <gain db="0.0" />
-</vocoder_preset>
+</voocoder_preset>
 """
 
 import xml.etree.ElementTree as ET
@@ -24,17 +24,17 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 # Default preset directory (relative to CWD = project root)
-PRESET_DIR = Path("config/presets/vocoder_presets")
+PRESET_DIR = Path("config/presets/voocoder_presets")
 
 _PRESET_VERSION = "1"
 
 # ---------------------------------------------------------------------------
-# Dataclass — mirrors VocoderSettings + EffectsChain
+# Dataclass — mirrors VoocoderSettings + EffectsChain
 # ---------------------------------------------------------------------------
 
 
 @dataclass
-class VocoderPreset:
+class VoocoderPreset:
     # Identity
     name: str = "Unnamed"
 
@@ -78,12 +78,12 @@ def _pb(s: str) -> bool:
 # Public API
 # ---------------------------------------------------------------------------
 
-def save_preset(preset: VocoderPreset, path: Path) -> None:
+def save_preset(preset: VoocoderPreset, path: Path) -> None:
     """Serialise *preset* to an XML file at *path*."""
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
 
-    root = ET.Element("vocoder_preset",
+    root = ET.Element("voocoder_preset",
                       name=preset.name,
                       version=_PRESET_VERSION)
 
@@ -117,13 +117,13 @@ def save_preset(preset: VocoderPreset, path: Path) -> None:
     tree.write(str(path), encoding="unicode", xml_declaration=True)
 
 
-def load_preset(path: Path) -> VocoderPreset:
-    """Parse an XML file and return a :class:`VocoderPreset`."""
+def load_preset(path: Path) -> VoocoderPreset:
+    """Parse an XML file and return a :class:`VoocoderPreset`."""
     path = Path(path)
     tree = ET.parse(str(path))
     root = tree.getroot()
 
-    p = VocoderPreset()
+    p = VoocoderPreset()
     p.name = root.get("name", path.stem)
 
     def _get(tag: str, attr: str, default):

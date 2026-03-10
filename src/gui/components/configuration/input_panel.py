@@ -5,7 +5,7 @@ from PyQt6.QtWidgets import (
 from PyQt6.QtCore import Qt
 
 from config.settings import AppSettings
-from src.audio.device_probe import get_available_input_devices
+from src.input.device_probe import get_available_input_devices
 
 
 class InputPanel(QWidget):

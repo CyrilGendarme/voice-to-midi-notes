@@ -42,7 +42,7 @@ class DrumSequencerSettings(BaseModel):
     metronome_beats_only: bool = True  # True = click on beats; False = every step
 
 
-class VocoderSettings(BaseModel):
+class VoocoderSettings(BaseModel):
     # ── Engine ────────────────────────────────────────────────────────
     enabled: bool = False
     carrier: Literal["sawtooth", "square", "noise", "sine"] = "sawtooth"
@@ -80,7 +80,7 @@ class AppSettings(BaseModel):
     midi: MidiSettings = MidiSettings()
     drum_mapping: DrumMappingSettings = DrumMappingSettings()
     drum_sequencer: DrumSequencerSettings = DrumSequencerSettings()
-    vocoder: VocoderSettings = VocoderSettings()
+    voocoder: VoocoderSettings = VoocoderSettings()
     keyboard: KeyboardSettings = KeyboardSettings()
     mode: Literal["keyboard", "drum"] = "keyboard"
     input_type: Literal["mic", "file", "software"] = "mic"

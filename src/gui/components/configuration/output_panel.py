@@ -52,7 +52,7 @@ class OutputPanel(QWidget):
             [
                 "Live MIDI (auto-route)",
                 "MIDI File (.mid)",
-                "Audio (vocoder)",
+                "Audio (voocoder)",
                 "Speakers only",
             ]
         )

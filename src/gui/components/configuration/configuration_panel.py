@@ -5,7 +5,7 @@ from PyQt6.QtWidgets import (
 from .input_panel import InputPanel
 from .output_panel import OutputPanel
 from .drum_calibration_panel import DrumCalibrationPanel
-from .drum_sequencer_panel import DrumSequencerPanel
+from ..live.drum.drum_sequencer_panel import DrumSequencerPanel
 from .keyboard_settings_panel import KeyboardSettingsPanel
 from .loop_categories_panel import LoopCategoriesPanel
 from config.settings import AppSettings

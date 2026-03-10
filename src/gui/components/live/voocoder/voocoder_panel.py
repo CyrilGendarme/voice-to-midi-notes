@@ -1,5 +1,5 @@
 """
-vocoder_panel.py — Vocoder Engine + Effects Chain parameter panel.
+voocoder_panel.py — Voocoder Engine + Effects Chain parameter panel.
 
 Layout
 ------
@@ -25,10 +25,10 @@ from PyQt6.QtWidgets import (
 )
 from PyQt6.QtCore import Qt
 
-from src.vocoder.vocoder_engine import VocoderEngine
-from src.vocoder.effects_chain import EffectsChain
-from src.vocoder.preset_manager import (
-    VocoderPreset, save_preset, load_preset, list_presets, PRESET_DIR,
+from src.voocoder.voocoder_engine import VoocoderEngine
+from src.voocoder.effects_chain import EffectsChain
+from src.voocoder.preset_manager import (
+    VoocoderPreset, save_preset, load_preset, list_presets, PRESET_DIR,
 )
 from config.settings import AppSettings
 
@@ -62,23 +62,23 @@ def _val_label(text: str, width: int = 60) -> QLabel:
 
 
 # ---------------------------------------------------------------------------
-# VocoderPanel
+# VoocoderPanel
 # ---------------------------------------------------------------------------
 
-class VocoderPanel(QWidget):
-    """Combined Vocoder Engine + Effects Chain panel with XML preset management."""
+class VoocoderPanel(QWidget):
+    """Combined Voocoder Engine + Effects Chain panel with XML preset management."""
 
     PRESET_DIR = PRESET_DIR
 
     def __init__(
         self,
-        vocoder: VocoderEngine,
+        voocoder: VoocoderEngine,
         effects: EffectsChain,
         settings: AppSettings,
         parent=None,
     ):
         super().__init__(parent)
-        self.vocoder = vocoder
+        self.voocoder = voocoder
         self.effects = effects
         self.settings = settings
         self._build_ui()
@@ -157,12 +157,12 @@ class VocoderPanel(QWidget):
     # ── Engine group ────────────────────────────────────────────────────
 
     def _build_engine_group(self) -> QGroupBox:
-        grp = QGroupBox("Vocoder Engine")
+        grp = QGroupBox("Voocoder Engine")
         layout = QVBoxLayout(grp)
         layout.setSpacing(6)
 
         # Enable toggle
-        self.enable_check = QCheckBox("Enable vocoder (real-time voice effect)")
+        self.enable_check = QCheckBox("Enable voocoder (real-time voice effect)")
         self.enable_check.toggled.connect(self._on_enable_toggled)
         layout.addWidget(self.enable_check)
 
@@ -239,7 +239,7 @@ class VocoderPanel(QWidget):
     # ── Effects chain group ─────────────────────────────────────────────
 
     def _build_effects_group(self) -> QGroupBox:
-        grp = QGroupBox("Effects Chain  (applied after vocoder)")
+        grp = QGroupBox("Effects Chain  (applied after voocoder)")
         layout = QVBoxLayout(grp)
         layout.setSpacing(4)
         layout.addWidget(self._build_reverb_row())
@@ -346,7 +346,7 @@ class VocoderPanel(QWidget):
 
     def _sync_from_settings(self) -> None:
         """Block signals while populating all widgets from current state."""
-        vs = self.settings.vocoder
+        vs = self.settings.voocoder
         ef = self.effects
 
         # ── Engine ────────────────────────────────────────────────────
@@ -388,36 +388,36 @@ class VocoderPanel(QWidget):
     # ------------------------------------------------------------------
 
     def _on_enable_toggled(self, checked: bool) -> None:
-        self.settings.vocoder.enabled = checked
+        self.settings.voocoder.enabled = checked
 
     def _on_carrier_changed(self, text: str) -> None:
         ct = text.lower()
-        self.vocoder.set_carrier_type(ct)
-        self.settings.vocoder.carrier = ct          # type: ignore[assignment]
+        self.voocoder.set_carrier_type(ct)
+        self.settings.voocoder.carrier = ct          # type: ignore[assignment]
 
     def _on_bands_changed(self, value: int) -> None:
-        self.settings.vocoder.num_bands = value
-        self.vocoder.set_num_bands(value)
+        self.settings.voocoder.num_bands = value
+        self.voocoder.set_num_bands(value)
 
     def _on_carrier_pitch_changed(self, value: int) -> None:
         self.carrier_pitch_lbl.setText(f"{value} Hz")
-        self.vocoder.set_carrier_pitch(float(value))
-        self.settings.vocoder.carrier_pitch_hz = float(value)
+        self.voocoder.set_carrier_pitch(float(value))
+        self.settings.voocoder.carrier_pitch_hz = float(value)
 
     def _on_envelope_smooth_changed(self, value: float) -> None:
-        self.settings.vocoder.envelope_smooth_hz = value
-        self.vocoder.set_envelope_smooth(value)
+        self.settings.voocoder.envelope_smooth_hz = value
+        self.voocoder.set_envelope_smooth(value)
 
     def _on_formant_changed(self, value: int) -> None:
         ratio = value / 100.0
         self.formant_lbl.setText(f"{ratio:.2f}×")
-        self.vocoder.formant_shift = ratio
-        self.settings.vocoder.formant_shift = ratio
+        self.voocoder.formant_shift = ratio
+        self.settings.voocoder.formant_shift = ratio
 
     def _on_pitch_shift_changed(self, value: int) -> None:
         semitones = value / 2.0
         self.pitch_shift_lbl.setText(f"{semitones:+.1f} st")
-        self.settings.vocoder.pitch_shift_semitones = semitones
+        self.settings.voocoder.pitch_shift_semitones = semitones
 
     # ------------------------------------------------------------------
     # Effects handlers
@@ -425,47 +425,47 @@ class VocoderPanel(QWidget):
 
     def _on_reverb_enabled_changed(self, checked: bool) -> None:
         self.effects.reverb_enabled = checked
-        self.settings.vocoder.reverb_enabled = checked
+        self.settings.voocoder.reverb_enabled = checked
 
     def _on_reverb_mix_changed(self, value: int) -> None:
         mix = value / 100.0
         self.reverb_mix_lbl.setText(f"{value}%")
         self.effects.reverb_mix = mix
-        self.settings.vocoder.reverb_mix = mix
+        self.settings.voocoder.reverb_mix = mix
 
     def _on_reverb_decay_changed(self, value: int) -> None:
         decay = value / 100.0
         self.reverb_decay_lbl.setText(f"{decay:.2f} s")
         self.effects.reverb_decay = decay
-        self.settings.vocoder.reverb_decay = decay
+        self.settings.voocoder.reverb_decay = decay
 
     def _on_chorus_enabled_changed(self, checked: bool) -> None:
         self.effects.chorus_enabled = checked
-        self.settings.vocoder.chorus_enabled = checked
+        self.settings.voocoder.chorus_enabled = checked
 
     def _on_chorus_depth_changed(self, value: float) -> None:
         self.effects.chorus_depth_ms = value
-        self.settings.vocoder.chorus_depth_ms = value
+        self.settings.voocoder.chorus_depth_ms = value
 
     def _on_chorus_rate_changed(self, value: int) -> None:
         rate = value / 10.0
         self.chorus_rate_lbl.setText(f"{rate:.1f} Hz")
         self.effects.chorus_rate_hz = rate
-        self.settings.vocoder.chorus_rate_hz = rate
+        self.settings.voocoder.chorus_rate_hz = rate
 
     def _on_distortion_enabled_changed(self, checked: bool) -> None:
         self.effects.distortion_enabled = checked
-        self.settings.vocoder.distortion_enabled = checked
+        self.settings.voocoder.distortion_enabled = checked
 
     def _on_distortion_drive_changed(self, value: int) -> None:
         drive = value / 100.0
         self.distortion_lbl.setText(f"{value}%")
         self.effects.distortion_drive = drive
-        self.settings.vocoder.distortion_drive = drive
+        self.settings.voocoder.distortion_drive = drive
 
     def _on_gain_changed(self, value: float) -> None:
         self.effects.gain_db = value
-        self.settings.vocoder.gain_db = value
+        self.settings.voocoder.gain_db = value
 
     # ------------------------------------------------------------------
     # Preset helpers
@@ -476,11 +476,11 @@ class VocoderPanel(QWidget):
         for path in list_presets(self.PRESET_DIR):
             self.preset_combo.addItem(path.stem, userData=path)
 
-    def _collect_preset(self) -> VocoderPreset:
-        """Build a VocoderPreset from the current widget state."""
-        vs = self.settings.vocoder
+    def _collect_preset(self) -> VoocoderPreset:
+        """Build a VoocoderPreset from the current widget state."""
+        vs = self.settings.voocoder
         ef = self.effects
-        return VocoderPreset(
+        return VoocoderPreset(
             name=self.preset_name_edit.text().strip() or "Unnamed",
             enabled=vs.enabled,
             carrier=vs.carrier,
@@ -500,9 +500,9 @@ class VocoderPanel(QWidget):
             gain_db=ef.gain_db,
         )
 
-    def _apply_preset(self, preset: VocoderPreset) -> None:
+    def _apply_preset(self, preset: VoocoderPreset) -> None:
         """Push a loaded preset into settings, live engine, and widgets."""
-        vs = self.settings.vocoder
+        vs = self.settings.voocoder
         ef = self.effects
 
         # Settings
@@ -524,11 +524,11 @@ class VocoderPanel(QWidget):
         vs.gain_db                 = preset.gain_db
 
         # Live engine
-        self.vocoder.set_carrier_type(preset.carrier)
-        self.vocoder.set_num_bands(preset.num_bands)
-        self.vocoder.set_carrier_pitch(preset.carrier_pitch_hz)
-        self.vocoder.formant_shift = preset.formant_shift
-        self.vocoder.set_envelope_smooth(preset.envelope_smooth_hz)
+        self.voocoder.set_carrier_type(preset.carrier)
+        self.voocoder.set_num_bands(preset.num_bands)
+        self.voocoder.set_carrier_pitch(preset.carrier_pitch_hz)
+        self.voocoder.formant_shift = preset.formant_shift
+        self.voocoder.set_envelope_smooth(preset.envelope_smooth_hz)
 
         # Live effects chain
         ef.reverb_enabled    = preset.reverb_enabled
@@ -555,9 +555,9 @@ class VocoderPanel(QWidget):
         self.PRESET_DIR.mkdir(parents=True, exist_ok=True)
         path, _ = QFileDialog.getSaveFileName(
             self,
-            "Save Vocoder Preset",
+            "Save Voocoder Preset",
             str(self.PRESET_DIR / f"{safe}.xml"),
-            "Vocoder Presets (*.xml)",
+            "Voocoder Presets (*.xml)",
         )
         if not path:
             return
@@ -581,9 +581,9 @@ class VocoderPanel(QWidget):
     def _browse_load_preset(self) -> None:
         path, _ = QFileDialog.getOpenFileName(
             self,
-            "Load Vocoder Preset",
+            "Load Voocoder Preset",
             str(self.PRESET_DIR),
-            "Vocoder Presets (*.xml)",
+            "Voocoder Presets (*.xml)",
         )
         if not path:
             return
