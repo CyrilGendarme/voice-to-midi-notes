@@ -183,7 +183,6 @@ class MainWindow(QMainWindow):
             self._sequencer.start(self._midi_output, audio_out.write)
             if saved_notes:
                 self._sequencer.transpose_captured_loop(saved_notes)
-                self._sequencer.request_reset()
             self.mode_panel.attach_sequencer(self._sequencer)
             self.mode_panel.set_midi_output(self._midi_output)
             self.configuration_panel.grid_panel_ref.attach_sequencer(self._sequencer)

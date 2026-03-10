@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import Callable, TYPE_CHECKING
 
-from PyQt6.QtCore import Qt, pyqtSignal
+from PyQt6.QtCore import Qt, pyqtSignal, QTimer
 from PyQt6.QtWidgets import (
     QWidget,
     QVBoxLayout,
@@ -362,8 +362,8 @@ class ModePanel(QWidget):
         self.stop_btn.setEnabled(False)
 
         # Stop playback if active
-        if self._playback_active:
-            self._stop_playback()
+        if self._playback_controller.is_active():
+            self._playback_controller.stop()
 
         # Enable playback if there are captured notes
         snapshot = self._sequencer.get_loop_snapshot() if self._sequencer else None
