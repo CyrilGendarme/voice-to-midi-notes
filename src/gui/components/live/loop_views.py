@@ -34,25 +34,75 @@ def _empty_snapshot() -> dict:
     }
 
 
-class DrumLoopGridView(QWidget):
-    """DAW-style drum grid that shows captured hits across one loop."""
+from .base_loop_grid_view import BaseLoopGridView
+
+
+class DrumLoopGridView(BaseLoopGridView):
+    """DAW-style drum grid that shows captured hits across one loop, with draw/erase/displace/empty features."""
 
     def __init__(self, parent=None):
         super().__init__(parent)
-        self._snapshot = _empty_snapshot()
-        self._sequencer = None
         self.setMinimumHeight(220)
 
-    def set_sequencer(self, sequencer) -> None:
-        self._sequencer = sequencer
+    def _empty_snapshot(self):
+        return {
+            "total_steps": 16,
+            "steps_per_beat": 4,
+            "current_step": 0,
+            "events": {},
+        }
 
-    def clear(self) -> None:
-        self._snapshot = _empty_snapshot()
-        self.update()
+    def _get_grid_pos(self, pos):
+        margin_left = 86
+        margin_right = 10
+        margin_top = 8
+        margin_bottom = 10
+        grid_left = margin_left
+        grid_top = margin_top
+        grid_w = max(1, self.width() - margin_left - margin_right)
+        grid_h = max(1, self.height() - margin_top - margin_bottom)
+        total_steps = max(1, int(self._snapshot.get("total_steps", 16)))
+        rows = len(_DRUM_LANES)
+        row_h = grid_h / float(max(1, rows))
+        step_w = grid_w / float(total_steps)
+        if pos.x() < grid_left or pos.x() > grid_left + grid_w:
+            return None, None
+        if pos.y() < grid_top or pos.y() > grid_top + grid_h:
+            return None, None
+        step = int((pos.x() - grid_left) / step_w) if step_w > 0 else 0
+        row = int((pos.y() - grid_top) / row_h) if row_h > 0 else 0
+        if step < 0 or step >= total_steps or row < 0 or row >= rows:
+            return None, None
+        note = _DRUM_LANES[row][0]
+        return step, note
 
-    def set_snapshot(self, snapshot: dict | None) -> None:
-        self._snapshot = snapshot or _empty_snapshot()
-        self.update()
+    def _find_note_at_pos(self, pos):
+        margin_left = 86
+        margin_right = 10
+        margin_top = 8
+        margin_bottom = 10
+        grid_left = margin_left
+        grid_top = margin_top
+        grid_w = max(1, self.width() - margin_left - margin_right)
+        grid_h = max(1, self.height() - margin_top - margin_bottom)
+        total_steps = max(1, int(self._snapshot.get("total_steps", 16)))
+        events = self._snapshot.get("events", {})
+        rows = len(_DRUM_LANES)
+        row_h = grid_h / float(max(1, rows))
+        step_w = grid_w / float(total_steps)
+        for step, notes in events.items():
+            if step < 0 or step >= total_steps:
+                continue
+            x = grid_left + int(step * step_w) + 1
+            w = max(2, int(step_w) - 2)
+            for row, (lane_note, _label, _lane_color) in enumerate(_DRUM_LANES):
+                if lane_note not in notes:
+                    continue
+                y = grid_top + row * row_h + 2
+                h = max(4, row_h - 4)
+                if (x <= pos.x() <= x + w) and (y <= pos.y() <= y + h):
+                    return (step, lane_note, False)
+        return None
 
     def paintEvent(self, _event) -> None:
         painter = QPainter(self)
@@ -107,7 +157,15 @@ class DrumLoopGridView(QWidget):
                     continue
                 y = grid_top + row * row_h + 2
                 h = max(4, row_h - 4)
-                painter.fillRect(x, y, w, h, QColor(lane_color))
+                # Highlight if selected/dragged
+                if (
+                    self.displace_mode
+                    and self._selected_note == (step, lane_note)
+                    and self._mouse_down
+                ):
+                    painter.fillRect(x, y, w, h, QColor(255, 255, 0, 120))
+                else:
+                    painter.fillRect(x, y, w, h, QColor(lane_color))
                 painter.setPen(QPen(QColor("#0a0f14"), 1))
                 painter.drawRect(x, y, w, h)
         playhead_x = grid_left + int(current_step * step_w)
@@ -133,11 +191,25 @@ class PianoLoopView(QWidget):
         self._last_drawn_notes = set()
         self._last_erased_notes = set()
         self._mouse_down = False
+        self.displace_mode = False
+        self._selected_note = None
+        self._drag_offset = None
         self.setMouseTracking(True)
         self._center_octave = 3
 
     def mousePressEvent(self, event) -> None:
-        if self.draw_mode and event.button() == Qt.MouseButton.LeftButton:
+        if self.displace_mode and event.button() == Qt.MouseButton.LeftButton:
+            self._mouse_down = True
+            self._selected_note = None
+            self._drag_offset = None
+            self._drag_start_pos = event.pos()
+            # Find note under cursor
+            note_info = self._find_note_at_pos(event.pos())
+            if note_info:
+                step, note, is_end = note_info
+                self._selected_note = (step, note)
+                self._drag_offset = (event.pos(), is_end)
+        elif self.draw_mode and event.button() == Qt.MouseButton.LeftButton:
             self._mouse_down = True
             self._last_drawn_notes = set()
             self._draw_at_position(event.pos())
@@ -147,7 +219,72 @@ class PianoLoopView(QWidget):
             self._erase_at_position(event.pos())
 
     def mouseReleaseEvent(self, event) -> None:
-        if self.draw_mode and event.button() == Qt.MouseButton.LeftButton:
+        if self.displace_mode and self._mouse_down and self._selected_note:
+            # Only move if drag distance is significant (not a click)
+            drag_dist = (
+                (event.pos() - self._drag_start_pos).manhattanLength()
+                if hasattr(self, "_drag_start_pos")
+                else 0
+            )
+            if drag_dist > 2:  # Only treat as drag if moved >2px
+                pos = event.pos()
+                keyboard_left = 8
+                keyboard_w = 56
+                timeline_left = keyboard_left + keyboard_w + 4
+                timeline_right_margin = 10
+                top = 30
+                bottom = 10
+                timeline_w = max(
+                    1, self.width() - timeline_left - timeline_right_margin
+                )
+                timeline_h = max(1, self.height() - top - bottom)
+                total_steps = max(1, int(self._snapshot.get("total_steps", 16)))
+                rows = self.high_note - self.low_note + 1
+                row_h = timeline_h / float(max(1, rows))
+                step_w = timeline_w / float(total_steps)
+                # Clamp to grid
+                if (
+                    pos.x() < timeline_left
+                    or pos.x() > timeline_left + timeline_w
+                    or pos.y() < top
+                    or pos.y() > top + timeline_h
+                ):
+                    new_step, new_note = None, None
+                else:
+                    step_offset = pos.x() - timeline_left
+                    row_offset = pos.y() - top
+                    new_step = int(step_offset / step_w) if step_w > 0 else 0
+                    new_row = int(row_offset / row_h) if row_h > 0 else 0
+                    new_note = self.high_note - new_row
+                    if (
+                        new_step < 0
+                        or new_step >= total_steps
+                        or new_note < self.low_note
+                        or new_note > self.high_note
+                    ):
+                        new_step, new_note = None, None
+                orig_step, orig_note = self._selected_note
+                if new_step is not None and new_note is not None:
+                    # Work on a single events dict
+                    events = self._snapshot.get("events", {})
+                    events = {k: list(v) for k, v in events.items()}
+                    # Remove the original note
+                    if orig_step in events and orig_note in events[orig_step]:
+                        events[orig_step].remove(orig_note)
+                        if not events[orig_step]:
+                            del events[orig_step]
+                    # Add at new location if different
+                    if (new_step, new_note) != (orig_step, orig_note):
+                        if new_step not in events:
+                            events[new_step] = []
+                        if new_note not in events[new_step]:
+                            events[new_step].append(new_note)
+                    self._update_events(events)
+            self._selected_note = None
+            self._drag_offset = None
+            self._mouse_down = False
+            self.update()
+        elif self.draw_mode and event.button() == Qt.MouseButton.LeftButton:
             self._mouse_down = False
             self._last_drawn_notes = set()
         elif self.erase_mode and event.button() == Qt.MouseButton.LeftButton:
@@ -155,10 +292,76 @@ class PianoLoopView(QWidget):
             self._last_erased_notes = set()
 
     def mouseMoveEvent(self, event) -> None:
-        if self.draw_mode and self._mouse_down:
+        if self.displace_mode and self._mouse_down and self._selected_note:
+            # Just update for visual feedback
+            self._hover_pos = event.pos()
+            self.update()
+        elif self.draw_mode and self._mouse_down:
             self._draw_at_position(event.pos())
         elif self.erase_mode and self._mouse_down:
             self._erase_at_position(event.pos())
+
+    def _find_note_at_pos(self, pos):
+        """Return (step, note, is_end) if a note is under the cursor, else None."""
+        if not self._snapshot:
+            return None
+        keyboard_left = 8
+        keyboard_w = 56
+        timeline_left = keyboard_left + keyboard_w + 4
+        timeline_right_margin = 10
+        top = 30
+        bottom = 10
+        timeline_w = max(1, self.width() - timeline_left - timeline_right_margin)
+        timeline_h = max(1, self.height() - top - bottom)
+        total_steps = max(1, int(self._snapshot.get("total_steps", 16)))
+        events = self._snapshot.get("events", {})
+        rows = self.high_note - self.low_note + 1
+        row_h = timeline_h / float(max(1, rows))
+        step_w = timeline_w / float(total_steps)
+        for step, notes in events.items():
+            if step < 0 or step >= total_steps:
+                continue
+            x = timeline_left + int(step * step_w) + 1
+            w = max(2, int(step_w) - 2)
+            for note in notes:
+                if note < self.low_note or note > self.high_note:
+                    continue
+                row = self.high_note - note
+                y0 = top + int(row * row_h) + 1
+                y1 = top + int((row + 1) * row_h) - 1
+                h = max(2, y1 - y0)
+                note_rect = (x, y0, w, h)
+                if (x <= pos.x() <= x + w) and (y0 <= pos.y() <= y0 + h):
+                    # If near right edge, treat as end for duplication
+                    is_end = x + w - 6 <= pos.x() <= x + w
+                    return (step, note, is_end)
+        return None
+
+    def _add_note(self, step, note):
+        events = self._snapshot.get("events", {})
+        events = {k: list(v) for k, v in events.items()}
+        if step not in events:
+            events[step] = []
+        if note not in events[step]:
+            events[step].append(note)
+        self._update_events(events)
+
+    def _remove_note(self, step, note):
+        events = self._snapshot.get("events", {})
+        events = {k: list(v) for k, v in events.items()}
+        if step in events and note in events[step]:
+            events[step].remove(note)
+        self._update_events(events)
+
+    def _update_events(self, events):
+        # Update the sequencer's captured loop
+        if self._sequencer:
+            remaining_notes = []
+            for step_num, notes_list in events.items():
+                for note_val in notes_list:
+                    remaining_notes.append((step_num, note_val))
+            self._sequencer.transpose_captured_loop(remaining_notes)
+        self.update()
 
     def _draw_at_position(self, pos) -> None:
         if not self._snapshot or not self._sequencer:
@@ -348,7 +551,15 @@ class PianoLoopView(QWidget):
                 y1 = top + int((row + 1) * row_h) - 1
                 h = max(2, y1 - y0)
                 color = QColor.fromHsv((note * 7) % 360, 170, 235)
-                painter.fillRect(x, y0, w, h, color)
+                # Highlight if selected/dragged
+                if (
+                    self.displace_mode
+                    and self._selected_note == (step, note)
+                    and self._mouse_down
+                ):
+                    painter.fillRect(x, y0, w, h, QColor(255, 255, 0, 120))
+                else:
+                    painter.fillRect(x, y0, w, h, color)
                 painter.setPen(QPen(QColor("#0b1118"), 1))
                 painter.drawRect(x, y0, w, h)
         playhead_x = timeline_left + int(current_step * step_w)

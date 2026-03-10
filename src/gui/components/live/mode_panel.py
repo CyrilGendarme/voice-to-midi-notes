@@ -150,18 +150,7 @@ class ModePanel(QWidget):
     def _build_ui(self):
         layout = QVBoxLayout(self)
 
-        # -- Capture tabs --
-        self.capture_tabs = QTabWidget()
-
-        keyboard_tab = QWidget()
-        keyboard_layout = QVBoxLayout(keyboard_tab)
-        key_desc = QLabel(
-            "Captured note commands are drawn on a piano roll over one loop."
-        )
-        key_desc.setWordWrap(True)
-        keyboard_layout.addWidget(key_desc)
-
-        # Tonality and Octave display (side by side)
+        # -- Tonality and Octave display (side by side)
         tonality_octave_row = QHBoxLayout()
         self.tonality_label = QLabel("Tonality: —")
         self.tonality_label.setStyleSheet(
@@ -175,9 +164,115 @@ class ModePanel(QWidget):
         self._update_octave_label()
         tonality_octave_row.addWidget(self.octave_label)
         tonality_octave_row.addStretch()
-        keyboard_layout.addLayout(tonality_octave_row)
+        layout.addLayout(tonality_octave_row)
 
-        # -- Transpose controls --
+        # -- Draw/Erase/Displace/Empty Grid controls (shared for both tabs) --
+        controls_row = QHBoxLayout()
+
+        self.draw_btn = QPushButton("✏️ Draw")
+        self.draw_btn.setCheckable(True)
+        self.draw_btn.setMaximumWidth(100)
+        self.draw_btn.setStyleSheet(
+            """
+            QPushButton {
+                background-color: #6c757d;
+                color: white;
+                font-weight: bold;
+                border-radius: 3px;
+                padding: 4px 8px;
+            }
+            QPushButton:checked {
+                background-color: #2980b9;
+                border: 2px solid #2471a3;
+            }
+            QPushButton:hover {
+                background-color: #5a6268;
+            }
+            QPushButton:checked:hover {
+                background-color: #1c5a8a;
+            }
+            """
+        )
+        self.draw_btn.clicked.connect(self._toggle_draw_mode)
+        controls_row.addWidget(self.draw_btn)
+
+        self.erase_btn = QPushButton("🗑️ Erase")
+        self.erase_btn.setCheckable(True)
+        self.erase_btn.setMaximumWidth(100)
+        self.erase_btn.setStyleSheet(
+            """
+            QPushButton {
+                background-color: #6c757d; 
+                color: white; 
+                font-weight: bold;
+                border-radius: 3px;
+                padding: 4px 8px;
+            }
+            QPushButton:checked {
+                background-color: #e74c3c;
+                border: 2px solid #c0392b;
+            }
+            QPushButton:hover {
+                background-color: #5a6268;
+            }
+            QPushButton:checked:hover {
+                background-color: #d62c1a;
+            }
+            """
+        )
+        self.erase_btn.clicked.connect(self._toggle_erase_mode)
+        controls_row.addWidget(self.erase_btn)
+
+        self.displace_btn = QPushButton("↔️ Displace")
+        self.displace_btn.setCheckable(True)
+        self.displace_btn.setMaximumWidth(100)
+        self.displace_btn.setStyleSheet(
+            """
+            QPushButton {
+                background-color: #6c757d;
+                color: white;
+                font-weight: bold;
+                border-radius: 3px;
+                padding: 4px 8px;
+            }
+            QPushButton:checked {
+                background-color: #27ae60;
+                border: 2px solid #229954;
+            }
+            QPushButton:hover {
+                background-color: #5a6268;
+            }
+            QPushButton:checked:hover {
+                background-color: #1e8449;
+            }
+            """
+        )
+        self.displace_btn.clicked.connect(self._toggle_displace_mode)
+        controls_row.addWidget(self.displace_btn)
+
+        self.empty_grid_btn = QPushButton("🧹 Empty Grid")
+        self.empty_grid_btn.setMaximumWidth(130)
+        self.empty_grid_btn.setStyleSheet(
+            "background-color: #f39c12; color: white; font-weight: bold;"
+        )
+        self.empty_grid_btn.clicked.connect(self._empty_grid)
+        controls_row.addWidget(self.empty_grid_btn)
+
+        controls_row.addStretch()
+        layout.addLayout(controls_row)
+
+        # -- Capture tabs --
+        self.capture_tabs = QTabWidget()
+
+        keyboard_tab = QWidget()
+        keyboard_layout = QVBoxLayout(keyboard_tab)
+        key_desc = QLabel(
+            "Captured note commands are drawn on a piano roll over one loop."
+        )
+        key_desc.setWordWrap(True)
+        keyboard_layout.addWidget(key_desc)
+
+        # Transpose controls (keyboard only)
         transpose_group = QGroupBox("Transpose")
         transpose_layout = QVBoxLayout(transpose_group)
 
@@ -206,8 +301,6 @@ class ModePanel(QWidget):
         self.octave_up_btn.clicked.connect(self._octave_up)
         transpose_row.addWidget(self.octave_up_btn)
 
-        # (octave label now shown next to tonality label)
-
         transpose_row.addSpacing(18)
 
         transpose_row.addWidget(QLabel("Tonality:"))
@@ -220,74 +313,8 @@ class ModePanel(QWidget):
         self.tonality_up_btn.clicked.connect(self._transpose_tonality_up)
         transpose_row.addWidget(self.tonality_up_btn)
 
-        # Draw and Erase buttons
-        transpose_row.addSpacing(18)
-        self.draw_btn = QPushButton("✏️ Draw")
-        self.draw_btn.setCheckable(True)
-        self.draw_btn.setMaximumWidth(100)
-        self.draw_btn.setStyleSheet(
-            """
-            QPushButton {
-                background-color: #6c757d;
-                color: white;
-                font-weight: bold;
-                border-radius: 3px;
-                padding: 4px 8px;
-            }
-            QPushButton:checked {
-                background-color: #2980b9;
-                border: 2px solid #2471a3;
-            }
-            QPushButton:hover {
-                background-color: #5a6268;
-            }
-            QPushButton:checked:hover {
-                background-color: #1c5a8a;
-            }
-            """
-        )
-        self.draw_btn.clicked.connect(self._toggle_draw_mode)
-        transpose_row.addWidget(self.draw_btn)
-
-        self.erase_btn = QPushButton("🗑️ Erase")
-        self.erase_btn.setCheckable(True)
-        self.erase_btn.setMaximumWidth(100)
-        self.erase_btn.setStyleSheet(
-            """
-            QPushButton {
-                background-color: #6c757d; 
-                color: white; 
-                font-weight: bold;
-                border-radius: 3px;
-                padding: 4px 8px;
-            }
-            QPushButton:checked {
-                background-color: #e74c3c;
-                border: 2px solid #c0392b;
-            }
-            QPushButton:hover {
-                background-color: #5a6268;
-            }
-            QPushButton:checked:hover {
-                background-color: #d62c1a;
-            }
-            """
-        )
-        self.erase_btn.clicked.connect(self._toggle_erase_mode)
-        transpose_row.addWidget(self.erase_btn)
-
-        self.empty_grid_btn = QPushButton("🧹 Empty Grid")
-        self.empty_grid_btn.setMaximumWidth(130)
-        self.empty_grid_btn.setStyleSheet(
-            "background-color: #f39c12; color: white; font-weight: bold;"
-        )
-        self.empty_grid_btn.clicked.connect(self._empty_grid)
-        transpose_row.addWidget(self.empty_grid_btn)
-
         transpose_row.addStretch()
-
         transpose_layout.addLayout(transpose_row)
-
         keyboard_layout.addWidget(transpose_group)
 
         self.keyboard_roll = PianoLoopView()
@@ -543,32 +570,54 @@ class ModePanel(QWidget):
         self._refresh_capture_views()
 
     def _toggle_erase_mode(self) -> None:
-        """Toggle erase mode on/off."""
-        self.keyboard_roll.erase_mode = self.erase_btn.isChecked()
-        self.keyboard_roll.draw_mode = False
+        """Toggle erase mode on/off for the active grid."""
+        grid = self._get_active_grid()
+        grid.erase_mode = self.erase_btn.isChecked()
+        grid.draw_mode = False
+        grid.displace_mode = False
         self.draw_btn.setChecked(False)
-        self.keyboard_roll._mouse_down = False
-        self.keyboard_roll._last_erased_notes = set()
+        self.displace_btn.setChecked(False)
+        grid._mouse_down = False
+        grid._last_erased_notes = set()
         # Change cursor to indicate erase mode
         if self.erase_btn.isChecked():
-            self.keyboard_roll.setCursor(Qt.CursorShape.CrossCursor)
+            grid.setCursor(Qt.CursorShape.CrossCursor)
         else:
-            self.keyboard_roll.setCursor(Qt.CursorShape.ArrowCursor)
-        self.keyboard_roll.update()
+            grid.setCursor(Qt.CursorShape.ArrowCursor)
+        grid.update()
 
     def _toggle_draw_mode(self) -> None:
-        """Toggle draw mode on/off."""
-        self.keyboard_roll.draw_mode = self.draw_btn.isChecked()
-        self.keyboard_roll.erase_mode = False
+        """Toggle draw mode on/off for the active grid."""
+        grid = self._get_active_grid()
+        grid.draw_mode = self.draw_btn.isChecked()
+        grid.erase_mode = False
+        grid.displace_mode = False
         self.erase_btn.setChecked(False)
-        self.keyboard_roll._mouse_down = False
-        self.keyboard_roll._last_drawn_notes = set()
+        self.displace_btn.setChecked(False)
+        grid._mouse_down = False
+        grid._last_drawn_notes = set()
         # Change cursor to indicate draw mode
         if self.draw_btn.isChecked():
-            self.keyboard_roll.setCursor(Qt.CursorShape.PointingHandCursor)
+            grid.setCursor(Qt.CursorShape.PointingHandCursor)
         else:
-            self.keyboard_roll.setCursor(Qt.CursorShape.ArrowCursor)
-        self.keyboard_roll.update()
+            grid.setCursor(Qt.CursorShape.ArrowCursor)
+        grid.update()
+
+    def _toggle_displace_mode(self) -> None:
+        """Toggle displace mode on/off for the active grid."""
+        grid = self._get_active_grid()
+        grid.displace_mode = self.displace_btn.isChecked()
+        grid.draw_mode = False
+        grid.erase_mode = False
+        self.draw_btn.setChecked(False)
+        self.erase_btn.setChecked(False)
+        grid._mouse_down = False
+        # Change cursor to indicate displace mode
+        if self.displace_btn.isChecked():
+            grid.setCursor(Qt.CursorShape.SizeAllCursor)
+        else:
+            grid.setCursor(Qt.CursorShape.ArrowCursor)
+        grid.update()
 
     def _empty_grid(self) -> None:
         """Clear all notes from the current captured loop."""
@@ -580,6 +629,23 @@ class ModePanel(QWidget):
         self._refresh_capture_views()
         self.playback_btn.setEnabled(False)
         self.save_loop_btn.setEnabled(False)
+        # Also clear grid UI state
+        self.keyboard_roll._last_drawn_notes = set()
+        self.keyboard_roll._last_erased_notes = set()
+        self.drum_grid._last_drawn_notes = set()
+        self.drum_grid._last_erased_notes = set()
+        self.keyboard_roll._mouse_down = False
+        self.drum_grid._mouse_down = False
+        self.keyboard_roll.update()
+        self.drum_grid.update()
+
+    def _get_active_grid(self):
+        """Return the currently visible grid widget (keyboard or drum)."""
+        idx = self.capture_tabs.currentIndex()
+        if idx == 0:
+            return self.keyboard_roll
+        else:
+            return self.drum_grid
 
     def set_midi_output(self, midi_output) -> None:
         """Set the MIDI output for playback."""
