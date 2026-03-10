@@ -7,7 +7,8 @@ from .components.live.mode_panel import ModePanel
 from .components.live.voocoder.voocoder_panel import VoocoderPanel
 from .components.storage.storage_panel import StoragePanel
 from .components.live.visualizer import PitchVisualizer
-from .components.common.audio_processor import AudioProcessor, AudioWorkerSignals
+from src.gui.controllers.audio_processing_service import AudioProcessingService
+from PyQt6.QtCore import QObject, pyqtSignal
 from src.processing.pitch_detector import PitchDetector
 from src.processing.onset_detector import OnsetDetector
 from src.processing.voice_calibrator import VoiceCalibrator
@@ -32,7 +33,7 @@ class MainWindow(QMainWindow):
         self.settings = AppSettings()
         self.setWindowTitle("Voice to MIDI Notes")
         self.setMinimumSize(960, 680)
-        self._processor: AudioProcessor = None
+        self._processor: AudioProcessingService = None
         self._midi_output = None
         self._sequencer: DrumSequencer | None = None
         self._init_engine()
@@ -187,13 +188,21 @@ class MainWindow(QMainWindow):
             self.mode_panel.set_midi_output(self._midi_output)
             self.configuration_panel.grid_panel_ref.attach_sequencer(self._sequencer)
             mode = self._build_mode(self._midi_output)
-            signals = AudioWorkerSignals()
-            signals.pitch_detected.connect(
+            # Use Qt signals for GUI wiring
+            class _Signals(QObject):
+                pitch_detected = pyqtSignal(str, float, float)
+                waveform_ready = pyqtSignal(object)
+                error = pyqtSignal(str)
+
+            self._signals = _Signals()
+            self._signals.pitch_detected.connect(
                 lambda note, freq, conf: self.visualizer.update_pitch(note, freq, conf)
             )
-            signals.waveform_ready.connect(self.visualizer.update_waveform)
-            signals.error.connect(lambda msg: self._status.showMessage(f"Error: {msg}"))
-            self._processor = AudioProcessor(
+            self._signals.waveform_ready.connect(self.visualizer.update_waveform)
+            self._signals.error.connect(
+                lambda msg: self._status.showMessage(f"Error: {msg}")
+            )
+            self._processor = AudioProcessingService(
                 audio_in,
                 mode,
                 self.voocoder,
@@ -201,8 +210,10 @@ class MainWindow(QMainWindow):
                 self.effects,
                 self.pitch_detector,
                 audio_out,
-                signals,
-                self.configuration_panel.drum_cal_panel_ref,
+                drum_calibrator=self.configuration_panel.drum_cal_panel_ref,
+                on_pitch_detected=self._signals.pitch_detected.emit,
+                on_waveform_ready=self._signals.waveform_ready.emit,
+                on_error=self._signals.error.emit,
             )
             self._processor.start()
             self._status.showMessage(

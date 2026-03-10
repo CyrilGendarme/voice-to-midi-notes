@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import Callable, TYPE_CHECKING
 
-from PyQt6.QtCore import Qt, QTimer, pyqtSignal
+from PyQt6.QtCore import Qt, pyqtSignal
 from PyQt6.QtWidgets import (
     QWidget,
     QVBoxLayout,
@@ -20,6 +20,7 @@ from src.processing.transposition import (
     transpose_to_next_tonality,
 )
 from .loop_views import DrumLoopGridView, PianoLoopView
+from src.gui.controllers.loop_playback_controller import LoopPlaybackController
 from typing import TYPE_CHECKING, Callable
 
 if TYPE_CHECKING:
@@ -130,7 +131,7 @@ class ModePanel(QWidget):
         self._running = False
         self._sequencer: DrumSequencer | None = None
         self._midi_output = None
-        self._playback_active = False
+        # self._playback_active = False  # Removed, handled by controller
         self._build_ui()
 
         self._capture_timer = QTimer(self)
@@ -138,9 +139,12 @@ class ModePanel(QWidget):
         self._capture_timer.timeout.connect(self._refresh_capture_views)
         self._capture_timer.start()
 
-        self._playback_timer = QTimer(self)
-        self._playback_timer.setInterval(50)  # 50ms update for smooth playback
-        self._playback_timer.timeout.connect(self._playback_tick)
+        # Playback timer and logic moved to LoopPlaybackController
+        self._playback_controller = LoopPlaybackController(
+            sequencer=None,
+            midi_output=None,
+            settings=self.settings,
+        )
 
     def _build_ui(self):
         layout = QVBoxLayout(self)
@@ -321,6 +325,7 @@ class ModePanel(QWidget):
             # Keep the last sequencer reference so loop edits still work while stopped.
             return
         self._sequencer = sequencer
+        self._playback_controller.set_sequencer(sequencer)
         # Provide sequencer reference to views for erase functionality
         self.keyboard_roll.set_sequencer(sequencer)
         self.drum_grid.set_sequencer(sequencer)
@@ -498,10 +503,8 @@ class ModePanel(QWidget):
         """Clear all notes from the current captured loop."""
         if self._sequencer is None:
             return
-
-        if self._playback_active:
-            self._stop_playback()
-
+        if self._playback_controller.is_active():
+            self._playback_controller.stop()
         self._sequencer.transpose_captured_loop([])
         self._refresh_capture_views()
         self.playback_btn.setEnabled(False)
@@ -510,92 +513,11 @@ class ModePanel(QWidget):
     def set_midi_output(self, midi_output) -> None:
         """Set the MIDI output for playback."""
         self._midi_output = midi_output
+        self._playback_controller.set_midi_output(midi_output)
 
     def _toggle_playback(self) -> None:
-        """Toggle playback of captured loop."""
+        """Toggle playback of captured loop using LoopPlaybackController."""
         if self.playback_btn.isChecked():
-            self._start_playback()
+            self._playback_controller.start()
         else:
-            self._stop_playback()
-
-    def _start_playback(self) -> None:
-        """Start playing back the captured loop."""
-        if not self._midi_output or not self._sequencer:
-            self.playback_btn.setChecked(False)
-            return
-
-        snapshot = self._sequencer.get_loop_snapshot()
-        if not snapshot or not snapshot.get("events"):
-            self.playback_btn.setChecked(False)
-            return
-
-        self._playback_active = True
-        self._playback_step = 0
-        self._playback_total_steps = snapshot.get("total_steps", 16)
-        self._playback_events = snapshot.get("events", {})
-        self._playback_active_notes = {}  # Track playing notes per channel
-        self._playback_tick_count = 0
-        self._playback_bpm = self.settings.drum_sequencer.bpm
-        self._playback_steps_per_beat = self.settings.drum_sequencer.steps_per_beat
-        self._timer_interval_ms = 50  # From playback_timer interval
-        # ms per step = (60000 ms/min / BPM) / steps_per_beat
-        self._ms_per_step = (60000 / self._playback_bpm) / self._playback_steps_per_beat
-        self._ticks_per_step = self._ms_per_step / self._timer_interval_ms
-        self._playback_last_step = -1
-        self._playback_timer.start()
-
-    def _stop_playback(self) -> None:
-        """Stop playback and silence all notes."""
-        self._playback_timer.stop()
-        self._playback_active = False
-
-        # Send note-offs for all active notes
-        if self._midi_output:
-            for channel, notes in self._playback_active_notes.items():
-                for note in notes:
-                    self._midi_output.send_note_off(note, channel)
-
-        self._playback_active_notes = {}
-        self.playback_btn.setChecked(False)
-
-    def _playback_tick(self) -> None:
-        """Playback timer callback to emit notes at appropriate times."""
-        if not self._playback_active or not self._midi_output:
-            self._stop_playback()
-            return
-
-        self._playback_tick_count += 1
-
-        # Calculate current step based on ticks
-        current_step = (
-            int(self._playback_tick_count / self._ticks_per_step)
-            if self._ticks_per_step > 0
-            else 0
-        )
-        current_step = current_step % max(1, self._playback_total_steps)
-
-        # Only update notes when step changes
-        if current_step == self._playback_last_step:
-            return
-
-        self._playback_last_step = current_step
-
-        # Turn off notes from previous step
-        for channel, notes in list(self._playback_active_notes.items()):
-            for note in list(notes):
-                self._midi_output.send_note_off(note, channel)
-                notes.discard(note)
-
-        # Turn on notes for current step
-        step_key = str(current_step)
-        if step_key in self._playback_events:
-            for note in self._playback_events[step_key]:
-                channel = 1  # Default channel
-                # Use channel 10 for drum mode
-                if self.settings.mode == "drum":
-                    channel = 10
-
-                self._midi_output.send_note_on(note, 100, channel)
-                if channel not in self._playback_active_notes:
-                    self._playback_active_notes[channel] = set()
-                self._playback_active_notes[channel].add(note)
+            self._playback_controller.stop()
