@@ -220,8 +220,35 @@ class ModePanel(QWidget):
         self.tonality_up_btn.clicked.connect(self._transpose_tonality_up)
         transpose_row.addWidget(self.tonality_up_btn)
 
-        # Erase button
+        # Draw and Erase buttons
         transpose_row.addSpacing(18)
+        self.draw_btn = QPushButton("✏️ Draw")
+        self.draw_btn.setCheckable(True)
+        self.draw_btn.setMaximumWidth(100)
+        self.draw_btn.setStyleSheet(
+            """
+            QPushButton {
+                background-color: #6c757d;
+                color: white;
+                font-weight: bold;
+                border-radius: 3px;
+                padding: 4px 8px;
+            }
+            QPushButton:checked {
+                background-color: #2980b9;
+                border: 2px solid #2471a3;
+            }
+            QPushButton:hover {
+                background-color: #5a6268;
+            }
+            QPushButton:checked:hover {
+                background-color: #1c5a8a;
+            }
+            """
+        )
+        self.draw_btn.clicked.connect(self._toggle_draw_mode)
+        transpose_row.addWidget(self.draw_btn)
+
         self.erase_btn = QPushButton("🗑️ Erase")
         self.erase_btn.setCheckable(True)
         self.erase_btn.setMaximumWidth(100)
@@ -518,11 +545,27 @@ class ModePanel(QWidget):
     def _toggle_erase_mode(self) -> None:
         """Toggle erase mode on/off."""
         self.keyboard_roll.erase_mode = self.erase_btn.isChecked()
+        self.keyboard_roll.draw_mode = False
+        self.draw_btn.setChecked(False)
         self.keyboard_roll._mouse_down = False
         self.keyboard_roll._last_erased_notes = set()
         # Change cursor to indicate erase mode
         if self.erase_btn.isChecked():
             self.keyboard_roll.setCursor(Qt.CursorShape.CrossCursor)
+        else:
+            self.keyboard_roll.setCursor(Qt.CursorShape.ArrowCursor)
+        self.keyboard_roll.update()
+
+    def _toggle_draw_mode(self) -> None:
+        """Toggle draw mode on/off."""
+        self.keyboard_roll.draw_mode = self.draw_btn.isChecked()
+        self.keyboard_roll.erase_mode = False
+        self.erase_btn.setChecked(False)
+        self.keyboard_roll._mouse_down = False
+        self.keyboard_roll._last_drawn_notes = set()
+        # Change cursor to indicate draw mode
+        if self.draw_btn.isChecked():
+            self.keyboard_roll.setCursor(Qt.CursorShape.PointingHandCursor)
         else:
             self.keyboard_roll.setCursor(Qt.CursorShape.ArrowCursor)
         self.keyboard_roll.update()

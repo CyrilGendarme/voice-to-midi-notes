@@ -13,14 +13,17 @@ _DRUM_LANES = [
 _PIANO_LOW_NOTE = 36
 _PIANO_HIGH_NOTE = 84
 
+
 def _is_black_key(note: int) -> bool:
     return note % 12 in {1, 3, 6, 8, 10}
+
 
 def _c_note_label(note: int) -> str:
     if note % 12 != 0:
         return ""
     octave = (note // 12) - 1
     return f"C{octave}"
+
 
 def _empty_snapshot() -> dict:
     return {
@@ -30,21 +33,27 @@ def _empty_snapshot() -> dict:
         "events": {},
     }
 
+
 class DrumLoopGridView(QWidget):
     """DAW-style drum grid that shows captured hits across one loop."""
+
     def __init__(self, parent=None):
         super().__init__(parent)
         self._snapshot = _empty_snapshot()
         self._sequencer = None
         self.setMinimumHeight(220)
+
     def set_sequencer(self, sequencer) -> None:
         self._sequencer = sequencer
+
     def clear(self) -> None:
         self._snapshot = _empty_snapshot()
         self.update()
+
     def set_snapshot(self, snapshot: dict | None) -> None:
         self._snapshot = snapshot or _empty_snapshot()
         self.update()
+
     def paintEvent(self, _event) -> None:
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, False)
@@ -107,8 +116,10 @@ class DrumLoopGridView(QWidget):
         painter.setPen(QPen(QColor("#4b5563"), 1))
         painter.drawRect(grid_left, grid_top, grid_w, grid_h)
 
+
 class PianoLoopView(QWidget):
     """Piano-roll style view that shows captured notes over one loop."""
+
     def __init__(self, parent=None):
         super().__init__(parent)
         self.low_note = _PIANO_LOW_NOTE
@@ -118,17 +129,143 @@ class PianoLoopView(QWidget):
         self.setMinimumHeight(260)
         self._sequencer = None
         self.erase_mode = False
-        self.setMouseTracking(True)
+        self.draw_mode = False
+        self._last_drawn_notes = set()
         self._last_erased_notes = set()
         self._mouse_down = False
-        # For octave display
+        self.setMouseTracking(True)
         self._center_octave = 3
+
+    def mousePressEvent(self, event) -> None:
+        if self.draw_mode and event.button() == Qt.MouseButton.LeftButton:
+            self._mouse_down = True
+            self._last_drawn_notes = set()
+            self._draw_at_position(event.pos())
+        elif self.erase_mode and event.button() == Qt.MouseButton.LeftButton:
+            self._mouse_down = True
+            self._last_erased_notes = set()
+            self._erase_at_position(event.pos())
+
+    def mouseReleaseEvent(self, event) -> None:
+        if self.draw_mode and event.button() == Qt.MouseButton.LeftButton:
+            self._mouse_down = False
+            self._last_drawn_notes = set()
+        elif self.erase_mode and event.button() == Qt.MouseButton.LeftButton:
+            self._mouse_down = False
+            self._last_erased_notes = set()
+
+    def mouseMoveEvent(self, event) -> None:
+        if self.draw_mode and self._mouse_down:
+            self._draw_at_position(event.pos())
+        elif self.erase_mode and self._mouse_down:
+            self._erase_at_position(event.pos())
+
+    def _draw_at_position(self, pos) -> None:
+        if not self._snapshot or not self._sequencer:
+            return
+        keyboard_left = 8
+        keyboard_w = 56
+        timeline_left = keyboard_left + keyboard_w + 4
+        timeline_right_margin = 10
+        top = 30
+        bottom = 10
+        timeline_w = max(1, self.width() - timeline_left - timeline_right_margin)
+        timeline_h = max(1, self.height() - top - bottom)
+        total_steps = max(1, int(self._snapshot.get("total_steps", 16)))
+        events = self._snapshot.get("events", {})
+        rows = self.high_note - self.low_note + 1
+        row_h = timeline_h / float(max(1, rows))
+        step_w = timeline_w / float(total_steps)
+        # Check if click is within the timeline area
+        if pos.x() < timeline_left or pos.x() > timeline_left + timeline_w:
+            return
+        if pos.y() < top or pos.y() > top + timeline_h:
+            return
+        # Calculate which step and note is under the cursor
+        step_offset = pos.x() - timeline_left
+        row_offset = pos.y() - top
+        step = int(step_offset / step_w) if step_w > 0 else 0
+        row = int(row_offset / row_h) if row_h > 0 else 0
+        note = self.high_note - row
+        # Clamp to valid range
+        if step < 0 or step >= total_steps:
+            return
+        if note < self.low_note or note > self.high_note:
+            return
+        draw_key = (step, note)
+        if draw_key in self._last_drawn_notes:
+            return
+        # Add the note if not already present
+        events = {k: list(v) for k, v in events.items()}
+        if step not in events:
+            events[step] = []
+        if note not in events[step]:
+            events[step].append(note)
+            self._last_drawn_notes.add(draw_key)
+            # Update the sequencer's captured loop
+            remaining_notes = []
+            for step_num, notes_list in events.items():
+                for note_val in notes_list:
+                    remaining_notes.append((step_num, note_val))
+            self._sequencer.transpose_captured_loop(remaining_notes)
+            self.update()
+
+    def _erase_at_position(self, pos) -> None:
+        if not self._snapshot or not self._sequencer:
+            return
+        keyboard_left = 8
+        keyboard_w = 56
+        timeline_left = keyboard_left + keyboard_w + 4
+        timeline_right_margin = 10
+        top = 30
+        bottom = 10
+        timeline_w = max(1, self.width() - timeline_left - timeline_right_margin)
+        timeline_h = max(1, self.height() - top - bottom)
+        total_steps = max(1, int(self._snapshot.get("total_steps", 16)))
+        events = self._snapshot.get("events", {})
+        rows = self.high_note - self.low_note + 1
+        row_h = timeline_h / float(max(1, rows))
+        step_w = timeline_w / float(total_steps)
+        # Check if click is within the timeline area
+        if pos.x() < timeline_left or pos.x() > timeline_left + timeline_w:
+            return
+        if pos.y() < top or pos.y() > top + timeline_h:
+            return
+        # Calculate which step and note is under the cursor
+        step_offset = pos.x() - timeline_left
+        row_offset = pos.y() - top
+        step = int(step_offset / step_w) if step_w > 0 else 0
+        row = int(row_offset / row_h) if row_h > 0 else 0
+        note = self.high_note - row
+        # Clamp to valid range
+        if step < 0 or step >= total_steps:
+            return
+        if note < self.low_note or note > self.high_note:
+            return
+        erase_key = (step, note)
+        if erase_key in self._last_erased_notes:
+            return
+        # Remove the note if it exists at this step (events dict uses int keys)
+        events = {k: list(v) for k, v in events.items()}
+        if step in events and note in events[step]:
+            events[step].remove(note)
+            self._last_erased_notes.add(erase_key)
+            # Update the sequencer's captured loop
+            remaining_notes = []
+            for step_num, notes_list in events.items():
+                for note_val in notes_list:
+                    remaining_notes.append((step_num, note_val))
+            self._sequencer.transpose_captured_loop(remaining_notes)
+            self.update()
+
     def set_sequencer(self, sequencer) -> None:
         self._sequencer = sequencer
+
     def clear(self) -> None:
         self._snapshot = _empty_snapshot()
         self._tonality = None
         self.update()
+
     def set_snapshot(self, snapshot: dict | None) -> None:
         self._snapshot = snapshot or _empty_snapshot()
         events = self._snapshot.get("events", {})
@@ -137,6 +274,7 @@ class PianoLoopView(QWidget):
             all_notes.extend(notes)
         self._tonality = analyze_tonality(all_notes) if all_notes else None
         self.update()
+
     def paintEvent(self, _event) -> None:
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, False)
