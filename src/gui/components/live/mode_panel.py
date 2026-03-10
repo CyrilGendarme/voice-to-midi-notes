@@ -131,8 +131,9 @@ class ModePanel(QWidget):
         self._running = False
         self._sequencer: DrumSequencer | None = None
         self._midi_output = None
-        # self._playback_active = False  # Removed, handled by controller
+        self._current_octave = 3  # Middle C octave by default
         self._build_ui()
+        self._update_keyboard_range()
 
         self._capture_timer = QTimer(self)
         self._capture_timer.setInterval(40)
@@ -160,12 +161,21 @@ class ModePanel(QWidget):
         key_desc.setWordWrap(True)
         keyboard_layout.addWidget(key_desc)
 
-        # Tonality display
+        # Tonality and Octave display (side by side)
+        tonality_octave_row = QHBoxLayout()
         self.tonality_label = QLabel("Tonality: —")
         self.tonality_label.setStyleSheet(
             "QLabel { color: #89b4fa; font-weight: bold; font-size: 12px; }"
         )
-        keyboard_layout.addWidget(self.tonality_label)
+        tonality_octave_row.addWidget(self.tonality_label)
+        self.octave_label = QLabel()
+        self.octave_label.setStyleSheet(
+            "QLabel { color: #89b4fa; font-weight: bold; font-size: 12px; }"
+        )
+        self._update_octave_label()
+        tonality_octave_row.addWidget(self.octave_label)
+        tonality_octave_row.addStretch()
+        keyboard_layout.addLayout(tonality_octave_row)
 
         # -- Transpose controls --
         transpose_group = QGroupBox("Transpose")
@@ -189,12 +199,14 @@ class ModePanel(QWidget):
         transpose_row.addWidget(QLabel("Octave:"))
         self.octave_down_btn = QPushButton("▼")
         self.octave_down_btn.setMaximumWidth(40)
-        self.octave_down_btn.clicked.connect(self._transpose_octave_down)
+        self.octave_down_btn.clicked.connect(self._octave_down)
         transpose_row.addWidget(self.octave_down_btn)
         self.octave_up_btn = QPushButton("▲")
         self.octave_up_btn.setMaximumWidth(40)
-        self.octave_up_btn.clicked.connect(self._transpose_octave_up)
+        self.octave_up_btn.clicked.connect(self._octave_up)
         transpose_row.addWidget(self.octave_up_btn)
+
+        # (octave label now shown next to tonality label)
 
         transpose_row.addSpacing(18)
 
@@ -451,23 +463,39 @@ class ModePanel(QWidget):
         self._sequencer.transpose_captured_loop(transposed)
         self._refresh_capture_views()
 
-    def _transpose_octave_up(self) -> None:
-        """Transpose all notes up by one octave."""
-        if self._sequencer is None:
-            return
-        notes = self._sequencer.get_captured_notes()
-        transposed = transpose_notes_by_octave(notes, 1)
-        self._sequencer.transpose_captured_loop(transposed)
+    def _octave_up(self) -> None:
+        """Shift the keyboard view up by one octave and transpose all notes up by one octave."""
+        if self._sequencer is not None:
+            notes = self._sequencer.get_captured_notes()
+            transposed = transpose_notes_by_octave(notes, 1)
+            self._sequencer.transpose_captured_loop(transposed)
+        self._current_octave += 1
+        self._update_keyboard_range()
+        self._update_octave_label()
         self._refresh_capture_views()
 
-    def _transpose_octave_down(self) -> None:
-        """Transpose all notes down by one octave."""
-        if self._sequencer is None:
-            return
-        notes = self._sequencer.get_captured_notes()
-        transposed = transpose_notes_by_octave(notes, -1)
-        self._sequencer.transpose_captured_loop(transposed)
+    def _octave_down(self) -> None:
+        """Shift the keyboard view down by one octave and transpose all notes down by one octave."""
+        if self._sequencer is not None:
+            notes = self._sequencer.get_captured_notes()
+            transposed = transpose_notes_by_octave(notes, -1)
+            self._sequencer.transpose_captured_loop(transposed)
+        self._current_octave -= 1
+        self._update_keyboard_range()
+        self._update_octave_label()
         self._refresh_capture_views()
+
+    def _update_keyboard_range(self):
+        # Always show two full octaves, centered on the current octave
+        # Center note is C of the selected octave
+        center = self._current_octave * 12 + 12  # C-1 is MIDI 12
+        self.keyboard_roll.low_note = center - 12  # Start one octave below center
+        self.keyboard_roll.high_note = (
+            center + 11
+        )  # End one octave above center (inclusive)
+
+    def _update_octave_label(self):
+        self.octave_label.setText(f"Octave: {self._current_octave}")
 
     def _transpose_tonality_up(self) -> None:
         """Transpose to the next tonality up."""

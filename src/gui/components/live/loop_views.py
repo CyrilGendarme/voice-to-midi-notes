@@ -121,6 +121,8 @@ class PianoLoopView(QWidget):
         self.setMouseTracking(True)
         self._last_erased_notes = set()
         self._mouse_down = False
+        # For octave display
+        self._center_octave = 3
     def set_sequencer(self, sequencer) -> None:
         self._sequencer = sequencer
     def clear(self) -> None:
