@@ -6,6 +6,8 @@ from PyQt6.QtWidgets import (
 )
 from PyQt6.QtCore import pyqtSignal
 from loguru import logger
+from qt_ui_kit import HeaderLabel
+from qt_ui_kit.theme import SPACE_MD, SPACE_SM
 
 from src.processing.loop_storage import LoopStorageManager
 from src.processing.loop_categories import LoopCategoriesManager
@@ -31,12 +33,11 @@ class LoopsTab(QWidget):
     def _build_ui(self) -> None:
         """Build the loops management UI."""
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(10, 10, 10, 10)
-        layout.setSpacing(8)
+        layout.setContentsMargins(SPACE_MD, SPACE_MD, SPACE_MD, SPACE_MD)
+        layout.setSpacing(SPACE_SM)
 
         # Title
-        title = QLabel("📁 Saved Loops")
-        title.setStyleSheet("font-weight: bold; font-size: 13px; color: #cba6f7;")
+        title = HeaderLabel("📁 Saved Loops")
         layout.addWidget(title)
 
         # Loop list
@@ -191,6 +192,7 @@ class StoragePanel(QWidget):
 
         # Subtabs for Storage
         subtabs = QTabWidget()
+        subtabs.setDocumentMode(True)
 
         self.loops_tab = LoopsTab(
             self.loop_storage_manager,

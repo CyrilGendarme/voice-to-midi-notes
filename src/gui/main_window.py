@@ -1,7 +1,7 @@
-from PyQt6.QtWidgets import QMainWindow, QWidget, QVBoxLayout, QTabWidget, QStatusBar, QLabel
-from PyQt6.QtCore import Qt
-from PyQt6.QtGui import QFont
+from PyQt6.QtWidgets import QWidget, QTabWidget
 from loguru import logger
+from qt_ui_kit import AppShell, vbox
+from qt_ui_kit.theme import SPACE_MD, SPACE_SM
 from .components.configuration.configuration_panel import ConfigurationPanel
 from .components.live.mode_panel import ModePanel
 from .components.live.voocoder.voocoder_panel import VoocoderPanel
@@ -27,11 +27,13 @@ from src.voocoder.voocoder_engine import VoocoderEngine
 from src.voocoder.effects_chain import EffectsChain
 from config.settings import AppSettings
 
-class MainWindow(QMainWindow):
+class MainWindow(AppShell):
     def __init__(self):
-        super().__init__()
+        super().__init__(
+            "Voice to MIDI Notes",
+            status="Ready  —  configure input/output then press Start.",
+        )
         self.settings = AppSettings()
-        self.setWindowTitle("Voice to MIDI Notes")
         self.setMinimumSize(960, 680)
         self._processor: AudioProcessingService = None
         self._midi_output = None
@@ -57,23 +59,17 @@ class MainWindow(QMainWindow):
         self.loop_storage_manager = LoopStorageManager()
 
     def _build_ui(self) -> None:
+        # The visualizer sits above the tabs: replace the shell's content area
+        # with visualizer + tab widget (the shell's own notebook is unused).
         central = QWidget()
-        self.setCentralWidget(central)
-        root = QVBoxLayout(central)
-        root.setContentsMargins(10, 8, 10, 4)
-        root.setSpacing(6)
-        header = QLabel("🎤  Voice to MIDI Notes")
-        _hfont = QFont()
-        _hfont.setPointSize(17)
-        _hfont.setWeight(QFont.Weight.Bold)
-        header.setFont(_hfont)
-        header.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        header.setStyleSheet("color: #cba6f7; padding: 4px;")
-        root.addWidget(header)
         self.visualizer = PitchVisualizer()
         self.visualizer.setMinimumHeight(120)
-        root.addWidget(self.visualizer)
         tabs = QTabWidget()
+        tabs.setDocumentMode(True)
+        vbox(self.visualizer, tabs, spacing=SPACE_SM, margins=(SPACE_MD, SPACE_SM, SPACE_MD, 0), parent=central)
+        central.layout().setStretch(1, 1)
+        self.set_central(central)
+        self.notebook = self.tabs = tabs
         self.mode_panel = ModePanel(
             self.settings,
             on_start=self.start_processing,
@@ -95,10 +91,6 @@ class MainWindow(QMainWindow):
         tabs.addTab(self.configuration_panel, "⚙️ Configuration")
         tabs.addTab(self.voocoder_panel, "🎛️ Voocoder")
         tabs.addTab(self.storage_panel, "💾 Storage")
-        root.addWidget(tabs)
-        self._status = QStatusBar()
-        self.setStatusBar(self._status)
-        self._status.showMessage("Ready  —  configure input/output then press Start.")
         self.mode_panel.save_loop_btn.clicked.connect(self._save_current_loop)
         self.storage_panel.loops_tab.loop_loaded.connect(self._load_loop)
         self.mode_panel.mode_changed.connect(
@@ -199,7 +191,7 @@ class MainWindow(QMainWindow):
             )
             self._signals.waveform_ready.connect(self.visualizer.update_waveform)
             self._signals.error.connect(
-                lambda msg: self._status.showMessage(f"Error: {msg}")
+                lambda msg: self.set_status(f"Error: {msg}")
             )
             self._processor = AudioProcessingService(
                 audio_in,
@@ -215,7 +207,7 @@ class MainWindow(QMainWindow):
                 on_error=self._signals.error.emit,
             )
             self._processor.start()
-            self._status.showMessage(
+            self.set_status(
                 f"▶  Running  |  mode: {self.settings.mode.upper()}"
                 f"  |  input: {self.settings.input_type}"
                 f"  |  output: {self.settings.output_type}"
@@ -223,7 +215,7 @@ class MainWindow(QMainWindow):
             logger.info("Processing started.")
         except Exception as exc:
             logger.exception("Failed to start processing")
-            self._status.showMessage(f"Start failed: {exc}")
+            self.set_status(f"Start failed: {exc}")
             self.mode_panel._stop()
 
     def stop_processing(self) -> None:
@@ -237,7 +229,7 @@ class MainWindow(QMainWindow):
         if self._midi_output:
             self._midi_output.close()
             self._midi_output = None
-        self._status.showMessage("⏹  Stopped.")
+        self.set_status("⏹  Stopped.")
         logger.info("Processing stopped.")
 
     def _save_current_loop(self) -> None:
@@ -260,7 +252,7 @@ class MainWindow(QMainWindow):
             self.loop_storage_manager.save_loop(
                 name, category, mode, events, loop_metadata
             )
-            self._status.showMessage("✓ Loop saved successfully.")
+            self.set_status("✓ Loop saved successfully.")
             if hasattr(self, "storage_panel") and hasattr(
                 self.storage_panel, "loops_tab"
             ):
@@ -278,7 +270,7 @@ class MainWindow(QMainWindow):
         self.mode_panel.load_loop_data(
             loop_data.mode, loop_data.events, loop_data.loop_metadata
         )
-        self._status.showMessage(f"✓ Loaded loop: {loop_data.name}")
+        self.set_status(f"✓ Loaded loop: {loop_data.name}")
 
     def closeEvent(self, event):
         self.stop_processing()

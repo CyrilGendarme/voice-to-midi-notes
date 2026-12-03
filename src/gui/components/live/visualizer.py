@@ -2,6 +2,8 @@ import numpy as np
 from PyQt6.QtWidgets import QWidget, QVBoxLayout, QLabel
 from PyQt6.QtCore import Qt, pyqtSignal, QTimer
 from PyQt6.QtGui import QPainter, QPen, QColor, QPainterPath
+from qt_ui_kit.theme import FONT_BOLD, font
+from src.gui import canvas_palette as cp
 
 
 class WaveformWidget(QWidget):
@@ -11,8 +13,8 @@ class WaveformWidget(QWidget):
         super().__init__(parent)
         self.setMinimumHeight(height)
         self._buffer = np.zeros(width_samples)
-        self._bg_color = QColor("#1e1e2e")
-        self._wave_color = QColor("#00d4aa")
+        self._bg_color = QColor(cp.WAVE_BG)
+        self._wave_color = QColor(cp.WAVE_LINE)
 
     def update_data(self, chunk: np.ndarray) -> None:
         n = len(chunk)
@@ -30,7 +32,7 @@ class WaveformWidget(QWidget):
         painter.fillRect(0, 0, w, h, self._bg_color)
 
         # Centre line
-        pen = QPen(QColor("#333355"), 1)
+        pen = QPen(QColor(cp.WAVE_CENTRE), 1)
         painter.setPen(pen)
         painter.drawLine(0, int(half_h), w, int(half_h))
 
@@ -68,14 +70,13 @@ class PitchMeter(QWidget):
     def paintEvent(self, event):
         painter = QPainter(self)
         w, h = self.width(), self.height()
-        painter.fillRect(0, 0, w, h, QColor("#1e1e2e"))
+        painter.fillRect(0, 0, w, h, QColor(cp.METER_BG))
 
         # Note name
-        painter.setPen(QPen(QColor("#ffffff")))
-        font = painter.font()
-        font.setPointSize(16)
-        font.setBold(True)
-        painter.setFont(font)
+        painter.setPen(QPen(QColor(cp.METER_TEXT)))
+        note_font = font(FONT_BOLD)
+        note_font.setPointSize(16)
+        painter.setFont(note_font)
         painter.drawText(10, h - 8, f"{self._note}  {self._freq:.0f} Hz")
 
         # Confidence bar
@@ -83,9 +84,9 @@ class PitchMeter(QWidget):
         bar_w = w - bar_x - 10
         bar_h = 12
         bar_y = (h - bar_h) // 2
-        painter.fillRect(bar_x, bar_y, bar_w, bar_h, QColor("#333355"))
+        painter.fillRect(bar_x, bar_y, bar_w, bar_h, QColor(cp.METER_TRACK))
         conf_w = int(bar_w * self._confidence)
-        color = QColor("#2ecc71") if self._confidence > 0.6 else QColor("#f39c12")
+        color = QColor(cp.METER_GOOD) if self._confidence > 0.6 else QColor(cp.METER_WEAK)
         painter.fillRect(bar_x, bar_y, conf_w, bar_h, color)
 
 

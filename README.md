@@ -16,7 +16,7 @@ Includes a **voocoder** for live voice effects and a **drum mode** with per-user
 | **Voice calibration** | Built-in wizard learns *your* voice's frequency ranges for drum mode |
 | **Voocoder** | Channel voocoder with sawtooth / square / noise / sine carrier, adjustable bands & formant shift |
 | **Effects chain** | Post-voocoder reverb, chorus, distortion, output gain |
-| **Dark GUI** | PyQt6 desktop app with real-time waveform and pitch confidence visualizer |
+| **Dark GUI** | PyQt6 desktop app (shared `qt_ui_kit` theme) with real-time waveform and pitch confidence visualizer |
 
 ---
 
@@ -60,7 +60,8 @@ voice-to-midi-notes/
 │       │   ├── drum_calibration_panel.py
 │       │   ├── voocoder_panel.py
 │       │   └── visualizer.py        # Waveform + pitch meter
-│       └── styles/theme.py          # Catppuccin-inspired dark theme
+│       ├── canvas_palette.py        # Painted-view colours from the qt_ui_kit theme
+│       └── widgets/                 # Local widgets (toggle group, beat LED)
 └── tests/
     ├── test_pitch_detector.py
     ├── test_drum_mode.py
@@ -82,6 +83,19 @@ python -m venv .venv
 
 pip install -r requirements.txt
 ```
+
+### UI kit (git submodule)
+
+The GUI is PyQt6 and uses the shared `qt_ui_kit` (theme, app shell, widgets),
+vendored as a git submodule in `libs/tkinter-ui-kit`. Fetch it before installing:
+
+```bash
+git submodule update --init
+pip install -e "./libs/tkinter-ui-kit[qt]"   # also listed in requirements.txt
+```
+
+`run.py` adds `libs/tkinter-ui-kit` to `sys.path`, so the app also starts when the
+kit is not pip-installed.
 
 > **Windows — no driver required:**  
 > The app uses `winmm.dll` directly to output MIDI to any installed device
@@ -150,6 +164,7 @@ pytest tests/ -v
 | `python-rtmidi` | Live MIDI output |
 | `mido` | MIDI file writing |
 | `PyQt6` | Desktop GUI |
+| `qt_ui_kit` (submodule `libs/tkinter-ui-kit`) | Shared dark theme and widgets |
 | `pydantic` | Settings validation |
 | `loguru` | Structured logging |
 

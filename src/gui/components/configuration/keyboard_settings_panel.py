@@ -3,6 +3,7 @@ from PyQt6.QtWidgets import (
 )
 from PyQt6.QtCore import Qt
 
+from qt_ui_kit.theme import SPACE_MD, SPACE_SM
 from config.settings import KeyboardSettings
 
 
@@ -16,8 +17,8 @@ class KeyboardSettingsPanel(QWidget):
 
     def _build_ui(self):
         layout = QVBoxLayout(self)
-        layout.setSpacing(12)
-        layout.setContentsMargins(8, 8, 8, 8)
+        layout.setSpacing(SPACE_MD)
+        layout.setContentsMargins(SPACE_SM, SPACE_SM, SPACE_SM, SPACE_SM)
 
         # ── Capture Mode ──────────────────────────────────────────────
         capture_group = QGroupBox("🎵 Capture Mode", self)

@@ -7,6 +7,7 @@ from PyQt6.QtWidgets import (
 )
 from PyQt6.QtCore import Qt, pyqtSignal
 
+from qt_ui_kit import HeaderLabel, InfoLabel, set_variant
 from src.processing.loop_storage import LoopData
 from src.gui.controllers.loop_service import LoopService
 
@@ -78,12 +79,11 @@ class SaveLoopDialog(QDialog):
         layout = QVBoxLayout(self)
 
         # Title
-        title_label = QLabel("Loop Storage")
-        title_label.setStyleSheet("font-weight: bold; font-size: 14px;")
+        title_label = HeaderLabel("Loop Storage")
         layout.addWidget(title_label)
 
         # Description
-        desc_label = QLabel(
+        desc_label = InfoLabel(
             "Save and load keyboard/drum loops with category organization."
         )
         desc_label.setWordWrap(True)
@@ -122,13 +122,13 @@ class SaveLoopDialog(QDialog):
         action_layout = QHBoxLayout()
 
         self.load_btn = QPushButton("Load Selected")
-        self.load_btn.setStyleSheet("background-color: #2ecc71; color: white; font-weight: bold;")
+        set_variant(self.load_btn, "success")
         self.load_btn.clicked.connect(self._load_loop)
         self.load_btn.setEnabled(False)
         action_layout.addWidget(self.load_btn)
 
         self.delete_btn = QPushButton("Delete Selected")
-        self.delete_btn.setStyleSheet("background-color: #e74c3c; color: white; font-weight: bold;")
+        set_variant(self.delete_btn, "danger")
         self.delete_btn.clicked.connect(self._delete_loop)
         self.delete_btn.setEnabled(False)
         action_layout.addWidget(self.delete_btn)

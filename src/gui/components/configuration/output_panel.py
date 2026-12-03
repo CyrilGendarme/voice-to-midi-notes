@@ -5,6 +5,7 @@ from PyQt6.QtWidgets import (
     QGroupBox, QSpinBox, QLineEdit, QPushButton, QFileDialog
 )
 
+from qt_ui_kit import InfoLabel, LabeledEntry, LabeledSpinbox
 from config.settings import AppSettings
 
 
@@ -63,11 +64,10 @@ class OutputPanel(QWidget):
         # -- MIDI port name (used on macOS/Linux as virtual port name) --
         self.midi_group = QGroupBox("MIDI Options")
         midi_layout = QVBoxLayout(self.midi_group)
-        port_row = QHBoxLayout()
-        port_row.addWidget(QLabel("Port name:"))
-        self.port_name_edit = QLineEdit("VoiceToMIDI")
-        port_row.addWidget(self.port_name_edit)
-        midi_layout.addLayout(port_row)
+        port_row = LabeledEntry("Port name:")
+        self.port_name_edit = port_row.entry
+        self.port_name_edit.setText("VoiceToMIDI")
+        midi_layout.addWidget(port_row)
 
         # -- Windows: WinMM device selector (hidden on macOS/Linux) --
         self.winmm_group = QGroupBox("Windows MIDI Device")
@@ -85,7 +85,7 @@ class OutputPanel(QWidget):
         refresh_btn.clicked.connect(self._refresh_winmm_devices)
         winmm_row.addWidget(refresh_btn)
         winmm_layout.addLayout(winmm_row)
-        bridge_lbl = QLabel(
+        bridge_lbl = InfoLabel(
             "No device?  Run <b>tools/midi_bridge.py</b> once, then click Refresh."
         )
         bridge_lbl.setWordWrap(True)
@@ -97,7 +97,7 @@ class OutputPanel(QWidget):
         # -- macOS / Linux: rtmidi port selector (hidden on Windows) --------
         self.rtmidi_group = QGroupBox("macOS / Linux MIDI Port")
         rtmidi_layout = QVBoxLayout(self.rtmidi_group)
-        rtmidi_info = QLabel(
+        rtmidi_info = InfoLabel(
             "Select an existing MIDI output port, or leave as "
             "<b>(create virtual port)</b> to expose a new virtual device."
         )
@@ -116,23 +116,20 @@ class OutputPanel(QWidget):
         self.rtmidi_group.setVisible(sys.platform != "win32")
         midi_layout.addWidget(self.rtmidi_group)
 
-        ch_row = QHBoxLayout()
-        ch_row.addWidget(QLabel("MIDI channel:"))
-        self.channel_spin = QSpinBox()
-        self.channel_spin.setRange(1, 16)
-        self.channel_spin.setValue(self.settings.midi.channel)
+        ch_row = LabeledSpinbox(
+            "MIDI channel:", from_=1, to=16, width=4, value=self.settings.midi.channel
+        )
+        self.channel_spin = ch_row.spinbox
         self.channel_spin.valueChanged.connect(lambda v: setattr(self.settings.midi, "channel", v))
-        ch_row.addWidget(self.channel_spin)
-        midi_layout.addLayout(ch_row)
+        midi_layout.addWidget(ch_row)
 
-        vel_row = QHBoxLayout()
-        vel_row.addWidget(QLabel("Default velocity:"))
-        self.vel_spin = QSpinBox()
-        self.vel_spin.setRange(1, 127)
-        self.vel_spin.setValue(self.settings.midi.velocity_default)
+        vel_row = LabeledSpinbox(
+            "Default velocity:", from_=1, to=127, width=4,
+            value=self.settings.midi.velocity_default,
+        )
+        self.vel_spin = vel_row.spinbox
         self.vel_spin.valueChanged.connect(lambda v: setattr(self.settings.midi, "velocity_default", v))
-        vel_row.addWidget(self.vel_spin)
-        midi_layout.addLayout(vel_row)
+        midi_layout.addWidget(vel_row)
         layout.addWidget(self.midi_group)
 
         # -- MIDI file path --

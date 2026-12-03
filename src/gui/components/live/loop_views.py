@@ -2,13 +2,14 @@ from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QColor, QPainter, QPen
 from PyQt6.QtWidgets import QWidget
 from src.processing.tonality_analyzer import analyze_tonality
+from src.gui import canvas_palette as cp
 
 _DRUM_LANES = [
-    (49, "Crash", "#f5c542"),
-    (46, "Open Hat", "#89b4fa"),
-    (42, "Closed Hat", "#74c7ec"),
-    (38, "Snare", "#f38ba8"),
-    (36, "Kick", "#a6e3a1"),
+    (49, "Crash", cp.DRUM_LANE_COLOURS[49]),
+    (46, "Open Hat", cp.DRUM_LANE_COLOURS[46]),
+    (42, "Closed Hat", cp.DRUM_LANE_COLOURS[42]),
+    (38, "Snare", cp.DRUM_LANE_COLOURS[38]),
+    (36, "Kick", cp.DRUM_LANE_COLOURS[36]),
 ]
 _PIANO_LOW_NOTE = 36
 _PIANO_HIGH_NOTE = 84
@@ -107,7 +108,7 @@ class DrumLoopGridView(BaseLoopGridView):
     def paintEvent(self, _event) -> None:
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, False)
-        painter.fillRect(self.rect(), QColor("#0f1319"))
+        painter.fillRect(self.rect(), QColor(cp.CANVAS_BG))
         margin_left = 86
         margin_right = 10
         margin_top = 8
@@ -123,11 +124,11 @@ class DrumLoopGridView(BaseLoopGridView):
         rows = len(_DRUM_LANES)
         row_h = max(1, grid_h // max(1, rows))
         step_w = grid_w / float(total_steps)
-        painter.setPen(QColor("#c9d1d9"))
+        painter.setPen(QColor(cp.LABEL_TEXT))
         for row, (_note, label, _color) in enumerate(_DRUM_LANES):
             y = grid_top + row * row_h
             h = row_h if row < rows - 1 else (grid_top + grid_h - y)
-            bg = QColor("#161d26") if row % 2 == 0 else QColor("#131922")
+            bg = QColor(cp.LANE_BG) if row % 2 == 0 else QColor(cp.LANE_BG_ALT)
             painter.fillRect(grid_left, y, grid_w, h, bg)
             painter.drawText(
                 8,
@@ -137,13 +138,13 @@ class DrumLoopGridView(BaseLoopGridView):
                 Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter,
                 label,
             )
-            painter.setPen(QPen(QColor("#2c3642"), 1))
+            painter.setPen(QPen(QColor(cp.GRID_ROW_LINE), 1))
             painter.drawLine(grid_left, y, grid_left + grid_w, y)
-            painter.setPen(QColor("#c9d1d9"))
+            painter.setPen(QColor(cp.LABEL_TEXT))
         for step in range(total_steps + 1):
             x = grid_left + int(step * step_w)
             is_beat = (step % steps_per_beat) == 0
-            color = QColor("#3f4b59") if is_beat else QColor("#27303a")
+            color = QColor(cp.GRID_BEAT_LINE) if is_beat else QColor(cp.GRID_STEP_LINE)
             painter.setPen(QPen(color, 1))
             painter.drawLine(x, grid_top, x, grid_top + grid_h)
         for step, notes in events.items():
@@ -163,15 +164,15 @@ class DrumLoopGridView(BaseLoopGridView):
                     and self._selected_note == (step, lane_note)
                     and self._mouse_down
                 ):
-                    painter.fillRect(x, y, w, h, QColor(255, 255, 0, 120))
+                    painter.fillRect(x, y, w, h, cp.qcolor(cp.NOTE_SELECTED, cp.SELECTED_ALPHA))
                 else:
                     painter.fillRect(x, y, w, h, QColor(lane_color))
-                painter.setPen(QPen(QColor("#0a0f14"), 1))
+                painter.setPen(QPen(QColor(cp.NOTE_OUTLINE), 1))
                 painter.drawRect(x, y, w, h)
         playhead_x = grid_left + int(current_step * step_w)
-        painter.setPen(QPen(QColor("#ffd166"), 2))
+        painter.setPen(QPen(QColor(cp.PLAYHEAD), 2))
         painter.drawLine(playhead_x, grid_top, playhead_x, grid_top + grid_h)
-        painter.setPen(QPen(QColor("#4b5563"), 1))
+        painter.setPen(QPen(QColor(cp.GRID_FRAME), 1))
         painter.drawRect(grid_left, grid_top, grid_w, grid_h)
 
 
@@ -481,7 +482,7 @@ class PianoLoopView(QWidget):
     def paintEvent(self, _event) -> None:
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, False)
-        painter.fillRect(self.rect(), QColor("#10131a"))
+        painter.fillRect(self.rect(), QColor(cp.CANVAS_BG))
         keyboard_left = 8
         keyboard_w = 56
         timeline_left = keyboard_left + keyboard_w + 4
@@ -489,7 +490,7 @@ class PianoLoopView(QWidget):
         top = 30
         bottom = 10
         if self._tonality:
-            painter.setPen(QColor("#89b4fa"))
+            painter.setPen(QColor(cp.INFO_TEXT))
             painter.setFont(painter.font())
             painter.drawText(
                 8,
@@ -514,9 +515,9 @@ class PianoLoopView(QWidget):
             y1 = top + int((row + 1) * row_h)
             h = max(1, y1 - y0)
             is_black = _is_black_key(note)
-            key_color = QColor("#1d2530") if is_black else QColor("#dce3ea")
-            key_text = QColor("#f8fafc") if is_black else QColor("#1a2027")
-            row_bg = QColor("#18202a") if is_black else QColor("#1f2832")
+            key_color = QColor(cp.KEY_BLACK) if is_black else QColor(cp.KEY_WHITE)
+            key_text = QColor(cp.KEY_BLACK_TEXT) if is_black else QColor(cp.KEY_WHITE_TEXT)
+            row_bg = QColor(cp.LANE_BG_ALT) if is_black else QColor(cp.LANE_BG)
             painter.fillRect(keyboard_left, y0, keyboard_w, h, key_color)
             painter.fillRect(timeline_left, y0, timeline_w, h, row_bg)
             label = _c_note_label(note)
@@ -530,12 +531,12 @@ class PianoLoopView(QWidget):
                     Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
                     label,
                 )
-            painter.setPen(QPen(QColor("#2a3440"), 1))
+            painter.setPen(QPen(QColor(cp.GRID_ROW_LINE), 1))
             painter.drawLine(timeline_left, y0, timeline_left + timeline_w, y0)
         for step in range(total_steps + 1):
             x = timeline_left + int(step * step_w)
             is_beat = (step % steps_per_beat) == 0
-            color = QColor("#445261") if is_beat else QColor("#2a3340")
+            color = QColor(cp.GRID_BEAT_LINE) if is_beat else QColor(cp.GRID_STEP_LINE)
             painter.setPen(QPen(color, 1))
             painter.drawLine(x, top, x, top + timeline_h)
         for step, notes in events.items():
@@ -550,20 +551,20 @@ class PianoLoopView(QWidget):
                 y0 = top + int(row * row_h) + 1
                 y1 = top + int((row + 1) * row_h) - 1
                 h = max(2, y1 - y0)
-                color = QColor.fromHsv((note * 7) % 360, 170, 235)
+                color = QColor(cp.NOTE_FILL)
                 # Highlight if selected/dragged
                 if (
                     self.displace_mode
                     and self._selected_note == (step, note)
                     and self._mouse_down
                 ):
-                    painter.fillRect(x, y0, w, h, QColor(255, 255, 0, 120))
+                    painter.fillRect(x, y0, w, h, cp.qcolor(cp.NOTE_SELECTED, cp.SELECTED_ALPHA))
                 else:
                     painter.fillRect(x, y0, w, h, color)
-                painter.setPen(QPen(QColor("#0b1118"), 1))
+                painter.setPen(QPen(QColor(cp.NOTE_OUTLINE), 1))
                 painter.drawRect(x, y0, w, h)
         playhead_x = timeline_left + int(current_step * step_w)
-        painter.setPen(QPen(QColor("#ffd166"), 2))
+        painter.setPen(QPen(QColor(cp.PLAYHEAD), 2))
         painter.drawLine(playhead_x, top, playhead_x, top + timeline_h)
-        painter.setPen(QPen(QColor("#4b5563"), 1))
+        painter.setPen(QPen(QColor(cp.GRID_FRAME), 1))
         painter.drawRect(timeline_left, top, timeline_w, timeline_h)

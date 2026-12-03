@@ -35,9 +35,11 @@ from PyQt6.QtWidgets import (
     QFrame,
 )
 from PyQt6.QtCore import Qt, QTimer
-from PyQt6.QtGui import QFont
+from qt_ui_kit import InfoLabel
+from qt_ui_kit.theme import FONT_MONO, SPACE_SM, SPACE_XS, font
 
 from config.settings import DrumSequencerSettings
+from src.gui.widgets import BeatLed
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
@@ -67,7 +69,7 @@ class DrumSequencerPanel(QWidget):
         super().__init__(parent)
         self._settings = settings
         self._sequencer: DrumSequencer | None = None
-        self._beat_leds: list[QLabel] = []
+        self._beat_leds: list[BeatLed] = []
 
         self._build_ui()
         self._sync_from_settings()
@@ -84,8 +86,8 @@ class DrumSequencerPanel(QWidget):
 
     def _build_ui(self) -> None:
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(8, 8, 8, 8)
-        layout.setSpacing(8)
+        layout.setContentsMargins(SPACE_SM, SPACE_SM, SPACE_SM, SPACE_SM)
+        layout.setSpacing(SPACE_SM)
 
         layout.addWidget(self._build_tempo_group())
         layout.addWidget(_sep())
@@ -166,8 +168,7 @@ class DrumSequencerPanel(QWidget):
         grid.addWidget(self.measures_spin, 0, 5)
 
         # Info readout
-        self._grid_info_label = QLabel("")
-        self._grid_info_label.setStyleSheet("color: #888;")
+        self._grid_info_label = InfoLabel("")
         grid.addWidget(self._grid_info_label, 1, 0, 1, 6)
         self._update_grid_info()
 
@@ -221,18 +222,15 @@ class DrumSequencerPanel(QWidget):
 
         # Text readout
         self._pos_text = QLabel("—  not running  —")
-        _font = QFont()
-        _font.setFamily("Courier New")
-        _font.setPointSize(10)
-        self._pos_text.setFont(_font)
+        self._pos_text.setFont(font(FONT_MONO))
         self._pos_text.setAlignment(Qt.AlignmentFlag.AlignCenter)
         layout.addWidget(self._pos_text)
 
         # LED strip — one box per beat in one measure (rebuilt when beats change)
         self._led_container = QWidget()
         self._led_layout = QHBoxLayout(self._led_container)
-        self._led_layout.setContentsMargins(4, 2, 4, 2)
-        self._led_layout.setSpacing(4)
+        self._led_layout.setContentsMargins(SPACE_XS, 2, SPACE_XS, 2)
+        self._led_layout.setSpacing(SPACE_XS)
         layout.addWidget(self._led_container)
         self._rebuild_leds()
 
@@ -248,16 +246,12 @@ class DrumSequencerPanel(QWidget):
 
         n_beats = min(self._settings.beats_per_measure, _MAX_LED_BEATS)
         for i in range(n_beats):
-            lbl = QLabel()
-            lbl.setFixedSize(22, 22)
-            lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
-            lbl.setStyleSheet("QLabel { background: #333; border-radius: 3px; }")
+            lbl = BeatLed(22)
             self._beat_leds.append(lbl)
             self._led_layout.addWidget(lbl)
 
         if self._settings.beats_per_measure > _MAX_LED_BEATS:
-            overflow = QLabel(f"(+{self._settings.beats_per_measure - _MAX_LED_BEATS} more)")
-            overflow.setStyleSheet("color: #888;")
+            overflow = InfoLabel(f"(+{self._settings.beats_per_measure - _MAX_LED_BEATS} more)")
             self._led_layout.addWidget(overflow)
 
         self._led_layout.addStretch()
@@ -410,7 +404,7 @@ class DrumSequencerPanel(QWidget):
         if seq is None or not seq._running:
             self._pos_text.setText("—  not running  —")
             for lbl in self._beat_leds:
-                lbl.setStyleSheet("QLabel { background: #333; border-radius: 3px; }")
+                lbl.set_level(None)
             return
 
         s = self._settings
@@ -435,14 +429,9 @@ class DrumSequencerPanel(QWidget):
             if i == beat_in_meas:
                 # Intensity based on step position within the beat
                 brightness = max(80, 200 - step_in_beat * 15)
-                lbl.setStyleSheet(
-                    f"QLabel {{ background: rgb(46,{brightness},71); "
-                    f"border-radius: 3px; border: 1px solid #2ecc71; }}"
-                )
+                lbl.set_level((brightness - 80) / 120.0)
             else:
-                lbl.setStyleSheet(
-                    "QLabel { background: #333; border-radius: 3px; }"
-                )
+                lbl.set_level(None)
 
         # Update grid-info label (BPM may have been tapped)
         self._update_grid_info()

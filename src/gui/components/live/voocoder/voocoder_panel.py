@@ -25,6 +25,7 @@ from PyQt6.QtWidgets import (
 )
 from PyQt6.QtCore import Qt
 
+from qt_ui_kit.theme import SPACE_MD, SPACE_SM, SPACE_XS
 from src.voocoder.voocoder_engine import VoocoderEngine
 from src.voocoder.effects_chain import EffectsChain
 from src.voocoder.preset_manager import (
@@ -99,8 +100,8 @@ class VoocoderPanel(QWidget):
 
         inner = QWidget()
         layout = QVBoxLayout(inner)
-        layout.setContentsMargins(10, 8, 10, 8)
-        layout.setSpacing(8)
+        layout.setContentsMargins(SPACE_MD, SPACE_SM, SPACE_MD, SPACE_SM)
+        layout.setSpacing(SPACE_SM)
         scroll.setWidget(inner)
         outer.addWidget(scroll)
 
@@ -115,7 +116,7 @@ class VoocoderPanel(QWidget):
     def _build_preset_bar(self) -> QWidget:
         w = QWidget()
         row = QHBoxLayout(w)
-        row.setContentsMargins(2, 4, 2, 4)
+        row.setContentsMargins(0, SPACE_XS, 0, SPACE_XS)
 
         row.addWidget(QLabel("Preset:"))
 
@@ -147,7 +148,6 @@ class VoocoderPanel(QWidget):
 
         refresh_btn = QPushButton("⟳")
         refresh_btn.setToolTip("Refresh preset list from disk")
-        refresh_btn.setMaximumWidth(30)
         refresh_btn.clicked.connect(self._refresh_preset_list)
         row.addWidget(refresh_btn)
 
@@ -159,7 +159,7 @@ class VoocoderPanel(QWidget):
     def _build_engine_group(self) -> QGroupBox:
         grp = QGroupBox("Voocoder Engine")
         layout = QVBoxLayout(grp)
-        layout.setSpacing(6)
+        layout.setSpacing(SPACE_SM)
 
         # Enable toggle
         self.enable_check = QCheckBox("Enable voocoder (real-time voice effect)")
@@ -241,7 +241,7 @@ class VoocoderPanel(QWidget):
     def _build_effects_group(self) -> QGroupBox:
         grp = QGroupBox("Effects Chain  (applied after voocoder)")
         layout = QVBoxLayout(grp)
-        layout.setSpacing(4)
+        layout.setSpacing(SPACE_XS)
         layout.addWidget(self._build_reverb_row())
         layout.addWidget(_sep())
         layout.addWidget(self._build_chorus_row())

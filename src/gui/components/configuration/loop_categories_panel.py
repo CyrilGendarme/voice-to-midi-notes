@@ -6,6 +6,7 @@ from PyQt6.QtWidgets import (
 )
 from PyQt6.QtCore import Qt
 
+from qt_ui_kit import HeaderLabel, InfoLabel, set_variant
 from src.processing.loop_categories import LoopCategoriesManager
 
 
@@ -23,12 +24,11 @@ class LoopCategoriesPanel(QWidget):
         layout = QVBoxLayout(self)
         
         # Title
-        title_label = QLabel("Loop Categories")
-        title_label.setStyleSheet("font-weight: bold; font-size: 14px;")
+        title_label = HeaderLabel("Loop Categories")
         layout.addWidget(title_label)
         
         # Description
-        desc_label = QLabel(
+        desc_label = InfoLabel(
             "Organize your loops into custom categories. "
             "Categories are saved locally and persist between sessions."
         )
@@ -83,7 +83,7 @@ class LoopCategoriesPanel(QWidget):
         delete_layout.addStretch()
         
         delete_btn = QPushButton("Delete Selected")
-        delete_btn.setStyleSheet("background-color: #e74c3c; color: white; font-weight: bold;")
+        set_variant(delete_btn, "danger")
         delete_btn.clicked.connect(self._delete_category)
         self.delete_btn = delete_btn
         self.delete_btn.setEnabled(False)
